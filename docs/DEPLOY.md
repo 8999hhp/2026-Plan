@@ -11,7 +11,7 @@
 |---|---|---|
 | 云主机 IP | `203.0.113.10` | 也可用已解析到该 IP 的域名 |
 | SSH 用户 | `root` 或 `ubuntu` | 需有 sudo 权限 |
-| GitHub 仓库地址 | `git@github.com:<用户>/projetos-2026.git` | 阶段 B 已完成推送 |
+| GitHub 仓库地址 | `https://github.com/8999hhp/2026-Plan.git` | 阶段 B 已完成推送，公开仓库可直接 clone |
 | 域名（可选） | `plan.example.com` | 不配域名也能用 IP 访问 |
 
 ---
@@ -36,7 +36,7 @@ sudo systemctl enable --now nginx
 
 ```bash
 sudo mkdir -p /var/www
-sudo git clone <你的仓库地址> /var/www/projetos-2026
+sudo git clone https://github.com/8999hhp/2026-Plan.git /var/www/projetos-2026
 
 # 让 nginx 能读取（Debian/Ubuntu 用户是 www-data；CentOS 是 nginx）
 sudo chown -R www-data:www-data /var/www/projetos-2026   # CentOS 改成 nginx:nginx

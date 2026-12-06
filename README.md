@@ -43,8 +43,9 @@ bash scripts/serve.sh          # 启动 http://localhost:8000
 | B | git 管理 + GitHub 版本备份 | `git add / commit / push`，见 `scripts/push-github.sh` | `docs/GIT-GITHUB.md` |
 | C | 云主机 nginx 上线 | `git clone` + 加载 `nginx/projetos-2026.conf` | `docs/DEPLOY.md` |
 
-**当前状态：阶段 A 已完成（站点 + 文档 + 部署配置齐备），阶段 B 已完成本地首次提交；
-推送到 GitHub 需要你提供仓库地址（或授权 token）。阶段 C 待你满意后再执行，配置文件已备好。**
+**当前状态：阶段 A 已完成（站点 + 文档 + 部署配置齐备）；阶段 B 已完成——
+`main` 分支与 `v0.1.0` 标签已推送到 <https://github.com/8999hhp/2026-Plan.git>。
+阶段 C 待你满意后再执行，nginx 配置与部署脚本已备好。**
 
 ---
 
@@ -68,8 +69,10 @@ bash scripts/serve.sh
 git add -A && git commit -m "docs: 更新 Q2 排期"
 git tag -a v0.2.0 -m "Q2 内容调整"
 
-# 推送备份（首次）
-bash scripts/push-github.sh git@github.com:<你的用户名>/projetos-2026.git
+# 推送备份（origin 已配置，日常直接推）
+git push
+# 需要更换仓库地址时
+bash scripts/push-github.sh https://github.com/8999hhp/2026-Plan.git
 
 # 云主机更新（在服务器上）
 bash scripts/deploy.sh

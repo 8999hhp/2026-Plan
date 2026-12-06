@@ -7,24 +7,31 @@ GitHub 仓库同时是后续云主机部署的「源文件」，所以**推送�
 
 ## 1. 当前仓库状态
 
-- 本地仓库已初始化，分支 `main`，已完成首次提交 `v0.1.0` 对应的内容。
+- 本地仓库已初始化，分支 `main`，首个提交 `eb1564d`，标签 `v0.1.0`。
 - 已配置：`user.name = huah4`、`user.email = huah4@coventry.ac.uk`。
-- **尚未配置 `origin` 远程仓库**（需要你提供仓库地址）。
-- 本机 `~/.ssh/id_rsa.pub` 存在，但实测 `ssh -T git@github.com` 返回
-  `Permission denied (publickey)` —— 说明这把公钥**还没添加到 GitHub 账号**，
-  或者 GitHub 上用的是另一把 key。
+- **`origin` 已关联**：<https://github.com/8999hhp/2026-Plan.git>，
+  `main` 已跟踪 `origin/main`，分支与 `v0.1.0` 标签均已推送成功。
+- 本次推送通过 Windows Git Credential Manager 中已缓存的 HTTPS 凭据完成，无需手动输入；
+  换机器或凭据过期时，用 PAT 或 SSH key，见第 3 节。
+- 该仓库当前为**公开可见**。仓库内没有密钥，但若以后写入服务器 IP、账号或 token，
+  请务必用 `.gitignore` 屏蔽，或把仓库改为 Private。
 
 ---
 
-## 2. 在 GitHub 上创建仓库（需你操作一次）
+## 2. 仓库信息（已关联，无需再创建）
 
-1. 打开 <https://github.com/new>
-2. Repository name 建议：`projetos-2026`
-3. 可见性：**Private**（推荐，个人计划 + 云主机部署配置放私有更稳妥）
-4. **不要**勾选 "Add a README" / ".gitignore" / "license"（本地已有内容，避免冲突）
-5. 创建后复制仓库地址，二选一：
-   - SSH：`git@github.com:<用户名>/projetos-2026.git`
-   - HTTPS：`https://github.com/<用户名>/projetos-2026.git`
+| 项 | 值 |
+|---|---|
+| 仓库 | `8999hhp/2026-Plan` |
+| 地址 | `https://github.com/8999hhp/2026-Plan.git` |
+| 默认分支 | `main` |
+| 已推送 | `main` + tag `v0.1.0` |
+
+创建时未勾选 README / .gitignore / license，因此首次 push 直接快进成功。
+以后若要更换仓库地址，执行 `bash scripts/push-github.sh <新地址>`，脚本会更新 `origin` 并推送。
+
+> 该仓库目前是 Public。若以后要在仓库里放服务器信息，建议改成 Private：
+> GitHub 仓库页 → Settings → General → Danger Zone → Change repository visibility。
 
 ---
 
