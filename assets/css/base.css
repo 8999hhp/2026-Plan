@@ -31,7 +31,7 @@
 }
 
 /* 每个页面用 body class 决定主色 */
-body.theme-home { --accent: var(--c-cover); --page-bg: #C8D69A; }
+body.theme-home { --accent: var(--c-cover); --page-bg: #B6C67F; }
 body.theme-q1   { --accent: var(--c-q1);    --page-bg: #E9D79B; }
 body.theme-q2   { --accent: var(--c-q2);    --page-bg: #A6C3D7; }
 body.theme-q3   { --accent: var(--c-q3);    --page-bg: #F0D2D8; }

@@ -8,8 +8,9 @@
 <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="../assets/css/base.css">
 <link rel="stylesheet" href="../assets/css/pages.css">
+<link rel="stylesheet" href="../assets/css/editor.css">
 </head>
-<body class="theme-q1">
+<body class="theme-q1" data-page="q1">
 <div class="wrap">
 
   <header class="site-header">
@@ -34,7 +35,7 @@
 
         <div class="quarter-head">
           <p class="eyebrow">Q1 · 1 – 3 月 · JAN – MAR · 01 / 04</p>
-          <h1>CLUBE P.A.</h1>
+          <h1 data-editable-title data-title-key="main" data-title-label="本页主标题" data-default="CLUBE P.A.">CLUBE P.A.</h1>
           <p class="quarter-head__pt">Páginas Amarelas 2026</p>
           <p class="lead">一个以「作者」而非「书名」为主线的读书俱乐部：每两个月聚焦一位作者，
             不指定统一书目，由成员自己挑选这位作者的任意一本书来读。</p>
@@ -44,7 +45,7 @@
 
         <div class="quarter-layout">
           <figure class="source-figure">
-            <img src="../assets/img/q1-clube-pa.jpg" alt="素材图：黄色背景，01 标签高亮，Páginas Amarelas 2026 线圈笔记本与作者卡片">
+            <img data-image-id="source" src="../assets/img/q1-clube-pa.jpg" alt="素材图：黄色背景，01 标签高亮，Páginas Amarelas 2026 线圈笔记本与作者卡片">
             <figcaption>素材原图 · 01 CLUBE P.A.<br>
               画面中的作者卡片（Xinran / Jay Zhao、Donna Tartt）与 @REALLYGREATSITE 为原图水印，仅作视觉参考。</figcaption>
           </figure>
@@ -108,6 +109,8 @@
           </div>
         </div>
 
+        <div class="extra-images" data-extra-images></div>
+
         <div class="quarter-nav">
           <a class="btn" href="../">← 返回首页</a>
           <a class="btn btn--solid" href="../q2/">下一季 · 02 BINGO →</a>
@@ -117,10 +120,12 @@
   </main>
 
   <footer class="site-footer">
+    <span><a class="edit-entry" href="?edit=1">✎ 编辑此页</a></span>
     <span>PROJETOS 2026 · Q1 CLUBE P.A. · v0.1.0</span>
     <span>排期与清单为根据素材推演的示例，可按实际计划修改</span>
   </footer>
 </div>
 <script src="../assets/js/app.js"></script>
+<script src="../assets/js/editor.js"></script>
 </body>
 </html>

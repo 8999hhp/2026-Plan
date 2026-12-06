@@ -8,8 +8,9 @@
 <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="../assets/css/base.css">
 <link rel="stylesheet" href="../assets/css/pages.css">
+<link rel="stylesheet" href="../assets/css/editor.css">
 </head>
-<body class="theme-q2">
+<body class="theme-q2" data-page="q2">
 <div class="wrap">
 
   <header class="site-header">
@@ -34,7 +35,7 @@
 
         <div class="quarter-head">
           <p class="eyebrow">Q2 · 4 – 6 月 · ABR – JUN · 02 / 04</p>
-          <h1>BINGO 2026</h1>
+          <h1 data-editable-title data-title-key="main" data-title-label="本页主标题" data-default="BINGO 2026">BINGO 2026</h1>
           <p class="quarter-head__pt">Um jeito divertido de diversificar as leituras</p>
           <p class="lead">16 个格子，16 种类型或主题。每格读一本书，把全年阅读主动铺开到平时不会碰的体裁里。
             点击任意格子即可打卡，进度会自动保存。</p>
@@ -44,7 +45,7 @@
 
         <div class="quarter-layout">
           <figure class="source-figure">
-            <img src="../assets/img/q2-bingo-2026.jpg" alt="素材图：蓝色背景，02 标签高亮，bingo 2026 卡片列有 16 个阅读类型">
+            <img data-image-id="source" src="../assets/img/q2-bingo-2026.jpg" alt="素材图：蓝色背景，02 标签高亮，bingo 2026 卡片列有 16 个阅读类型">
             <figcaption>素材原图 · 02 BINGO<br>
               卡片上的类别已逐格转写到下方，中文为便于执行所加的对照。</figcaption>
           </figure>
@@ -126,6 +127,8 @@
           </div>
         </section>
 
+        <div class="extra-images" data-extra-images></div>
+
         <div class="quarter-nav">
           <a class="btn" href="../q1/">← 上一季 · 01 CLUBE P.A.</a>
           <a class="btn btn--solid" href="../q3/">下一季 · 03 SCINTILLA →</a>
@@ -135,10 +138,12 @@
   </main>
 
   <footer class="site-footer">
+    <span><a class="edit-entry" href="?edit=1">✎ 编辑此页</a></span>
     <span>PROJETOS 2026 · Q2 BINGO · v0.1.0</span>
     <span>配额为建议值，可按实际节奏调整</span>
   </footer>
 </div>
 <script src="../assets/js/app.js"></script>
+<script src="../assets/js/editor.js"></script>
 </body>
 </html>
