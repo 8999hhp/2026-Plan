@@ -1,0 +1,38 @@
+# ---- 操作系统 ----
+.DS_Store
+Thumbs.db
+desktop.ini
+*$RECYCLE.BIN/
+
+# ---- 编辑器 / IDE ----
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.code-workspace
+
+# ---- 日志与临时文件 ----
+*.log
+*.tmp
+*.bak
+*.orig
+temp/
+.cache/
+
+# ---- 本地私有配置（切勿提交密钥）----
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+deploy.local.conf
+secrets/
+
+# ---- 本地预览产物 ----
+__pycache__/
+*.pyc
+
+# ---- 说明 ----
+# 素材图片 assets/img/*.jpg 需要纳入版本管理，不要忽略。
+# docs/、nginx/、scripts/ 都是项目的一部分，需要提交。

@@ -1,0 +1,112 @@
+/* ============================================================
+   app.js — 勾选进度保存与进度条渲染
+   无依赖、无后端。状态存于浏览器 localStorage。
+   注意：用 file:// 双击预览时，部分浏览器会隔离各页面的 localStorage，
+   跨页进度可能不同步；用 scripts/serve.sh 起本地服务可完全正常。
+   ============================================================ */
+(function () {
+  'use strict';
+
+  var PREFIX = 'proj2026:';
+  var memory = {};                 // localStorage 不可用时的内存兜底
+  var storageOK = true;
+
+  try {
+    localStorage.setItem(PREFIX + '__test', '1');
+    localStorage.removeItem(PREFIX + '__test');
+  } catch (e) {
+    storageOK = false;
+  }
+
+  function key(group, index) { return PREFIX + group + ':' + index; }
+
+  function read(k) {
+    if (storageOK) { try { return localStorage.getItem(k) === '1'; } catch (e) { /* noop */ } }
+    return memory[k] === '1';
+  }
+
+  function write(k, on) {
+    var v = on ? '1' : '0';
+    if (storageOK) { try { localStorage.setItem(k, v); return; } catch (e) { /* noop */ } }
+    memory[k] = v;
+  }
+
+  function clearGroup(group) {
+    if (storageOK) {
+      try {
+        var doomed = [];
+        for (var i = 0; i < localStorage.length; i++) {
+          var k = localStorage.key(i);
+          if (k && k.indexOf(PREFIX + group + ':') === 0) doomed.push(k);
+        }
+        doomed.forEach(function (k) { localStorage.removeItem(k); });
+      } catch (e) { /* noop */ }
+    }
+    Object.keys(memory).forEach(function (k) {
+      if (k.indexOf(PREFIX + group + ':') === 0) delete memory[k];
+    });
+  }
+
+  function doneIn(group) {
+    var n = 0;
+    if (storageOK) {
+      try {
+        for (var i = 0; i < localStorage.length; i++) {
+          var k = localStorage.key(i);
+          if (k && k.indexOf(PREFIX + group + ':') === 0 && localStorage.getItem(k) === '1') n++;
+        }
+        return n;
+      } catch (e) { /* 落到内存统计 */ }
+    }
+    Object.keys(memory).forEach(function (k) {
+      if (k.indexOf(PREFIX + group + ':') === 0 && memory[k] === '1') n++;
+    });
+    return n;
+  }
+
+  var boxes = Array.prototype.slice.call(
+    document.querySelectorAll('input[type="checkbox"][data-group][data-index]')
+  );
+
+  function totalFor(group, el) {
+    if (el.dataset.total) return parseInt(el.dataset.total, 10);
+    return boxes.filter(function (b) { return b.dataset.group === group; }).length;
+  }
+
+  function renderProgress() {
+    Array.prototype.slice.call(document.querySelectorAll('[data-progress-for]')).forEach(function (el) {
+      var group = el.dataset.progressFor;
+      var total = totalFor(group, el);
+      var done = Math.min(doneIn(group), total || 0);
+      var pct = total ? Math.round(done / total * 100) : 0;
+      var bar = el.querySelector('.progress__bar');
+      var text = el.querySelector('.progress__text');
+      if (bar) bar.style.width = pct + '%';
+      if (text) text.textContent = done + ' / ' + total + '  ·  ' + pct + '%';
+      el.setAttribute('aria-label', '完成度 ' + done + ' / ' + total);
+    });
+  }
+
+  // 恢复勾选状态并绑定事件
+  boxes.forEach(function (cb) {
+    var k = key(cb.dataset.group, cb.dataset.index);
+    cb.checked = read(k);
+    cb.addEventListener('change', function () {
+      write(k, cb.checked);
+      renderProgress();
+    });
+  });
+
+  // 「重置本季度进度」按钮
+  Array.prototype.slice.call(document.querySelectorAll('[data-reset-group]')).forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var group = btn.dataset.resetGroup;
+      if (!window.confirm('确定清空 ' + group.toUpperCase() + ' 的勾选进度吗？')) return;
+      clearGroup(group);
+      boxes.forEach(function (cb) { if (cb.dataset.group === group) cb.checked = false; });
+      renderProgress();
+    });
+  });
+
+  renderProgress();
+})();

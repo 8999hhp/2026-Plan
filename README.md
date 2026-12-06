@@ -1,0 +1,83 @@
+# PROJETOS 2026 · 四个季度计划网站
+
+根据 5 张「PROJETOS 2026」素材图制作的静态网站：首页总览，点击进入 Q1–Q4 四个季度页面。
+纯 HTML + CSS + 原生 JS，零依赖、零构建，本地双击即可预览，nginx 直接托管即可上线。
+
+---
+
+## 快速开始（阶段 A · 本地）
+
+```bash
+cd projetos-2026
+bash scripts/serve.sh          # 启动 http://localhost:8000
+```
+
+也可以直接双击 `index.html`（`file://` 下所有页面与图片同样可用）。
+注意：部分浏览器在 `file://` 下会隔离各页面的 `localStorage`，跨页进度可能不同步；
+**要看准确的季度完成度，请用上面的本地服务方式预览**。
+
+修改内容只需编辑对应 HTML；配色与组件在 `assets/css/base.css`，交互在 `assets/js/app.js`。
+
+---
+
+## 页面一览
+
+| 页面 | 地址 | 内容 |
+|---|---|---|
+| 首页 | `/` | 2026 总览、四个季度入口、各季度完成度 |
+| Q1 | `/q1/` | 01 · CLUBE P.A.（1–3 月）以作者为主线的读书俱乐部 |
+| Q2 | `/q2/` | 02 · BINGO 2026（4–6 月）4×4 阅读类型挑战卡 |
+| Q3 | `/q3/` | 03 · SCINTILLA（7–9 月）多元背景阅读旅程 |
+| Q4 | `/q4/` | 04 · CAPAS LIVROS（10–12 月）封面设计服务与作品集 |
+
+每个季度页都包含：素材原图、季度目标、月度排期、可勾选待办清单、进度条、葡语原文摘录。
+勾选状态保存在浏览器 `localStorage`，刷新不丢失（仅存在本机浏览器）。
+
+---
+
+## 三阶段工作流
+
+| 阶段 | 目标 | 操作 | 文档 |
+|---|---|---|---|
+| A | 本地开发预览 | `bash scripts/serve.sh` | 本文件 |
+| B | git 管理 + GitHub 版本备份 | `git add / commit / push`，见 `scripts/push-github.sh` | `docs/GIT-GITHUB.md` |
+| C | 云主机 nginx 上线 | `git clone` + 加载 `nginx/projetos-2026.conf` | `docs/DEPLOY.md` |
+
+**当前状态：阶段 A 已完成（站点 + 文档 + 部署配置齐备），阶段 B 已完成本地首次提交；
+推送到 GitHub 需要你提供仓库地址（或授权 token）。阶段 C 待你满意后再执行，配置文件已备好。**
+
+---
+
+## 文档索引
+
+- `docs/ARCHITECTURE.md` — 架构设计、完整目录树、每个文件的职责、技术取舍
+- `docs/CONTENT.md` — 素材图 ↔ 季度内容对照、葡语原文与中文译文、需要你确认/替换的字段
+- `docs/GIT-GITHUB.md` — git 日常操作、GitHub 备份的三种认证方式、版本与回滚
+- `docs/DEPLOY.md` — 云主机 nginx 上线手册、HTTPS、缓存、更新与回滚
+- `CHANGELOG.md` — 版本记录
+
+---
+
+## 常用命令速查
+
+```bash
+# 本地预览
+bash scripts/serve.sh
+
+# 提交一个版本
+git add -A && git commit -m "docs: 更新 Q2 排期"
+git tag -a v0.2.0 -m "Q2 内容调整"
+
+# 推送备份（首次）
+bash scripts/push-github.sh git@github.com:<你的用户名>/projetos-2026.git
+
+# 云主机更新（在服务器上）
+bash scripts/deploy.sh
+```
+
+---
+
+## 素材与致谢
+
+5 张原始图片来自用户提供的葡萄牙语「PROJETOS 2026」系列图，已重命名并存放于 `assets/img/`。
+素材中出现的第三方账号 / 联系方式为原图内容，仅作视觉参考，详见 `docs/CONTENT.md` 的「待确认项」。
