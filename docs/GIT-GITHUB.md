@@ -122,24 +122,3 @@ git checkout v0.1.0 -- q2/index.html   # 只恢复单个文件到某个版本
 
 **不要把以下内容提交进仓库**：私钥、`.env`、云主机 IP/密码、token。
 `.gitignore` 已屏蔽常见密钥文件；如需在文档中写服务器信息，请只写在本地未提交的文件里。
-
----
-
-## 6. 常见故障：代理 502 / schannel close_notify
-
-本机通过本地代理访问 GitHub 时偶发：
-
-```
-fatal: unable to access 'https://github.com/...': CONNECT tunnel failed, response 502
-fatal: unable to access 'https://github.com/...': schannel: server closed abruptly (missing close_notify)
-```
-
-现象是 `github.com` 不通但 `api.github.com` 可通，属于代理侧的瞬时问题。处理方式：
-
-1. 直接重试一次 `git push`；
-2. 仍失败时强制 HTTP/1.1（代理对 HTTP/2 支持不稳）：
-   ```bash
-   git -c http.version=HTTP/1.1 push origin main --tags
-   ```
-3. 本仓库已执行 `git config --local http.version HTTP/1.1`（只写入本地 `.git/config`，不入库），
-   因此之后直接 `git push` 即可；换机器后如再遇到，重新执行这条配置。
