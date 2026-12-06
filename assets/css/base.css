@@ -300,6 +300,13 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
 .edit-toolbar__btn--primary { background: var(--c-navy); border-color: var(--c-navy); color: #fff; }
 .edit-toolbar__btn--primary:hover { filter: brightness(1.1); }
 
+/* 编辑模式：链接 / 按钮 / 勾选已停用，用中性光标明确反馈；
+   后面的 [data-tx] 规则优先级更高，文字块仍显示 text 光标。 */
+.is-editing a,
+.is-editing button:not(.edit-toolbar__btn):not(.edit-launcher),
+.is-editing label,
+.is-editing input { cursor: default; }
+
 .is-editing [data-tx] { cursor: text; border-radius: 3px; }
 .is-editing [data-tx]:hover:not([contenteditable="true"]) {
   outline: 1px dashed rgba(70, 55, 46, .30);

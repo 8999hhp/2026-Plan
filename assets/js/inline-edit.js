@@ -8,7 +8,8 @@
    · 进入：右下角 ✎ 按钮 / Ctrl（⌘）+ E / 直接访问 ?edit=1
    · 编辑模式跨页保持（sessionStorage），工具条可「退出编辑」「重置本页」
    · 编辑单元互不嵌套，保存 innerHTML，内联标签与样式都能保留
-   · 编辑模式内，链接文字单击是编辑；Ctrl/⌘ + 单击仍可打开链接
+   · 编辑模式内所有链接、按钮、勾选一律停用：不跳转、不执行、不误触
+     （含 Ctrl/⌘ + 单击、中键 auxclick；工具条自身的按钮仍可用）
    · Ctrl/⌘ + S 或 ?export=1：导出全部改动 JSON（可写回 HTML 源文件）
    · ?reset=1 清空本页改动；?reset=all 清空全站改动
    · Esc 取消本次编辑
@@ -22,6 +23,12 @@
   var EDIT_SESSION = 'proj2026:editMode';
   var page = (document.body.className.match(/\btheme-([\w-]+)/) || [])[1] || 'page';
   var KEY = PREFIX + page;
+
+  /* 编辑模式自身的 UI（放行，保证「退出编辑」「重置本页」仍可点击） */
+  var EDIT_UI = '.edit-toolbar, .edit-launcher, [data-edit-ui]';
+  /* 编辑模式下需要停用的所有交互元素 */
+  var INTERACTIVE = 'a, area, button, input, label, select, textarea, summary, form, ' +
+                    '[role="button"], [role="link"], [onclick], [data-reset-group]';
 
   var storeOK = true, memory = {};
   try {
@@ -190,6 +197,7 @@
     var a = document.createElement('a');
     a.href = url;
     a.download = 'proj2026-text-edits.json';
+    a.setAttribute('data-edit-ui', '1');   // 编辑模式下守卫放行，保证下载不被拦截
     document.body.appendChild(a);
     a.click();
     a.remove();
@@ -288,19 +296,45 @@
     return node && node.closest ? node.closest('[data-tx]') : null;
   }
 
+  function isEditUI(node) {
+    return !!(node && node.closest && node.closest(EDIT_UI));
+  }
+  function inInteractive(node) {
+    return !!(node && node.closest && node.closest(INTERACTIVE));
+  }
+
   if (isEditing) {
     document.body.classList.add('is-editing');
 
+    /* ---------- 结构性禁用：让「不能跳转」不依赖事件拦截 ----------
+       移除所有 a 的 href、禁用所有勾选框；退出编辑模式会重新加载页面，
+       这些属性由原始 HTML 自动恢复，不写入任何存储或导出内容。 */
+    Array.prototype.slice.call(document.querySelectorAll('a[href]')).forEach(function (a) {
+      a.setAttribute('data-edit-href', a.getAttribute('href'));
+      a.removeAttribute('href');
+    });
+    Array.prototype.slice.call(
+      document.querySelectorAll('input[type="checkbox"], input[type="radio"]')
+    ).forEach(function (inp) { inp.disabled = true; });
+
+    /* 编辑模式内：任何点击都不触发跳转、按钮或勾选（工具条自身除外） */
     document.addEventListener('click', function (e) {
+      if (isEditUI(e.target)) return;        // 「退出编辑」「重置本页」保持可用
+      if (inInteractive(e.target)) {
+        e.preventDefault();                  // 阻止链接跳转 / label 转发 / 表单提交
+        e.stopPropagation();                 // 挡住 app.js 绑在元素上的 click / change
+      }
+
       var el = closestTx(e.target);
       if (!el) { if (active) commit(false); return; }
-      /* 工具条按钮 / 带修饰键时放行，让链接按浏览器原生行为打开 */
-      if (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || e.button !== 0) return;
-      if (e.target.closest('.edit-toolbar')) return;
       if (active === el) return;
-      e.preventDefault();                     // 编辑模式内阻止链接跳转 / 标签勾选
-      e.stopPropagation();
-      activate(el);
+      activate(el);                          // 文字照常进入编辑（含链接内文字）
+    }, true);
+
+    /* 中键等辅助键触发的 auxclick 同样拦住，避免新标签打开链接 */
+    document.addEventListener('auxclick', function (e) {
+      if (isEditUI(e.target)) return;
+      if (inInteractive(e.target)) { e.preventDefault(); e.stopPropagation(); }
     }, true);
 
     document.addEventListener('focusout', function (e) {
@@ -313,7 +347,8 @@
     bar.className = 'edit-toolbar';
     var tip = document.createElement('span');
     tip.className = 'edit-toolbar__tip';
-    tip.textContent = '编辑模式 · 单击任意文字修改，Enter 或点别处保存，Esc 取消';
+    tip.textContent = '编辑模式 · 点文字修改；所有链接、按钮、勾选已停用（不会跳转）';
+    tip.title = 'Enter 或点别处保存，Esc 取消。要恢复跳转与勾选，请点「✓ 退出编辑」。';
     bar.appendChild(tip);
     bar.appendChild(button('edit-toolbar__btn', '↺ 重置本页', '清空本页文字改动', function () {
       if (!window.confirm('确定清空本页的文字改动吗？')) return;
@@ -341,6 +376,17 @@
       e.preventDefault();
       exportEdits();
       return;
+    }
+    /* 编辑模式下，键盘聚焦到链接 / 按钮 / 勾选框时也不允许触发跳转或勾选 */
+    if (isEditing && !active) {
+      var ae = document.activeElement;
+      if (ae && ae !== document.body && !isEditUI(ae) &&
+          ae.matches && ae.matches(INTERACTIVE) &&
+          (e.key === 'Enter' || e.key === ' ')) {
+        e.preventDefault();
+        e.stopPropagation();
+        return;
+      }
     }
     if (!isEditing || !active) return;
     if (e.key === 'Escape') {

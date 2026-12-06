@@ -39,6 +39,7 @@
 | 纸纹 | CSS 渐变 + 内联 SVG 噪点 | 不额外引入图片，保留素材的手账质感 |
 | 数据 | `localStorage` | 无需后端/数据库即可保存勾选进度与文字改动；纯前端，nginx 只负责发文件 |
 | 文字编辑 | `assets/js/inline-edit.js` + `contenteditable` | **默认完全不启用**；点右下角 ✎ / `Ctrl/⌘+E` / `?edit=1` 进入编辑模式后才可点哪改哪；改动仅存本机浏览器 |
+| 交互锁定 | 编辑模式内移除 `a[href]`、禁用勾选框 + `click`/`auxclick`/`keydown` 捕获拦截 | 双保险保证改字时不会误跳转或误触发按钮；退出编辑模式重载页面即自动恢复 |
 
 **结论：整个网站就是一堆文件。** 本地开发、GitHub 备份、云主机上线三个环节操作的是同一份文件，
 不需要「打包」「编译」「环境变量」，这是本方案最重要的简化。
@@ -106,12 +107,13 @@ URL 更干净：`/q1/`、`/q2/`……，nginx 的 `try_files` 与目录索引天
 | `/` | 首页 | 四个季度入口，显示各季度实时完成度 |
 | `/q1/` … `/q4/` | 季度页 | 顶部保留 `01 02 03 04` 标签导航，可横向跳转 |
 | `/404.html` | 错误页 | 由 nginx `error_page 404` 指向 |
-| `/?edit=1` | 编辑模式 | 右下角 ✎ 或 `Ctrl / ⌘ + E` 进入，跨页保持，工具条可退出 |
+| `/?edit=1` | 编辑模式 | 右下角 ✎ 或 `Ctrl / ⌘ + E` 进入，跨页保持；此时链接 / 按钮 / 勾选全部停用，工具条可退出 |
 | `/?export=1` | 导出 | 下载全部文字改动为 JSON，便于写回源文件并推送 |
 | `/?reset=1`、`/?reset=all` | 重置 | 清空本页 / 全站文字改动后刷新 |
 
 - 首页卡片、季度页顶部标签、季度页底部「上一季 / 下一季」构成三条导航路径，任意页面都能到达任意季度。
-- 默认模式下文字单击照旧跳转 / 勾选；**仅编辑模式内**链接文字单击改为编辑，此时跳转走 `Ctrl / ⌘ + 单击`，勾选走方框 / 格子空白处。
+- 默认模式下文字单击照旧跳转 / 勾选，按钮照常执行；**编辑模式内所有链接、按钮、勾选一律停用**，
+  此时 `Ctrl / ⌘ + 单击`、中键、键盘 `Enter` 也不会跳转，工具条自身按钮除外。
 - **所有站内链接使用相对路径**（`../assets/css/base.css`、`q2/`），
   因此既能在 `http://localhost:8000/` 预览，也能在 `https://你的域名/` 下工作，
   还能直接双击 `index.html` 用 `file://` 打开。
@@ -170,7 +172,9 @@ localStorage  key = "proj2026:<group>:<index>"  value = "1"/"0"
      ↓ 点 ✎ / Ctrl（⌘）+ E / ?edit=1
 进入编辑模式（sessionStorage 记住，跨页保持）
   → body.is-editing，遍历 body 取「最外层含文字」块写入 data-tx + 稳定签名
-  → 捕获阶段 click 阻止链接跳转 / 标签勾选，把该块设为 contenteditable
+  → 移除所有 a[href]（备份到 data-edit-href）、禁用所有 checkbox / radio
+  → 捕获阶段 click / auxclick / keydown 拦截全部链接、按钮、勾选（工具条自身放行）
+  → 把文字块设为 contenteditable
      ↓ 输入文字，失焦或 Enter
 sanitize(innerHTML) → 与默认值比对 → 写入 localStorage  proj2026:text:<page>
      ↓ 退出编辑 / 下次加载
@@ -181,6 +185,11 @@ sanitize(innerHTML) → 与默认值比对 → 写入 localStorage  proj2026:tex
 - 只取最外层含文字的元素，保证编辑单元**互不嵌套**，恢复内容时不会破坏子节点引用。
 - 签名由 CSS 路径 hash + 遍历序号组成，不依赖会变化的文本内容（进度数字等动态文本已排除）。
 - 已保存的改动在两种模式下都会显示；`?reset=1` / `?reset=all` 可清空。
+- **交互锁定是双保险**：结构性移除 `href` + 禁用勾选框（连右键 / 中键等浏览器级行为也失效），
+  事件层 `preventDefault` + `stopPropagation` 挡住点击与 `app.js` 的监听；
+  工具条与导出下载的临时链接通过 `.edit-toolbar` / `[data-edit-ui]` 放行。
+- 退出编辑模式会重新加载页面，`href` 与 `disabled` 由原始 HTML 自动恢复；
+  这些临时属性不写入 `localStorage`，也不进入导出 JSON。
 - 导出 JSON 里带 `selector` 与 `defaultHTML`，可据此把改动写回 HTML 并 `git push`，让云主机上的访客也看到。
 - 不参与编辑：按钮文字、`.progress` 内的动态数字、素材图片里印着的文字（位图）。
 
