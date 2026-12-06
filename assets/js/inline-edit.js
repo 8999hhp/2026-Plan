@@ -1,14 +1,17 @@
 /* ============================================================
-   inline-edit.js — 页面文字所见即所得编辑
+   inline-edit.js — 编辑模式 + 页面文字所见即所得编辑
    ------------------------------------------------------------
-   页面上任何文字，单击即可直接修改；失焦自动保存到 localStorage。
-   · 平时不渲染任何按钮 / 工具条 / 编辑模式，页面外观完全不变
+   默认（非编辑模式）：不注册文字编辑、不拦截点击、不写 data-tx 标记，
+   页面行为与外观和「没有编辑功能」时完全一致 —— 点文字照旧跳转 / 勾选。
+   进入编辑模式后：单击任意文字即可修改，失焦或 Enter 自动保存。
+
+   · 进入：右下角 ✎ 按钮 / Ctrl（⌘）+ E / 直接访问 ?edit=1
+   · 编辑模式跨页保持（sessionStorage），工具条可「退出编辑」「重置本页」
    · 编辑单元互不嵌套，保存 innerHTML，内联标签与样式都能保留
-   · 链接内文字：单击编辑；Ctrl/⌘ + 单击 或点击链接空白区照常跳转
-   · 待办标签内文字：单击编辑；点击方框 / 格子空白区照常勾选
-   · Ctrl/⌘ + S 或 ?export=1：导出全部改动为 JSON（可写回 HTML 源文件）
+   · 编辑模式内，链接文字单击是编辑；Ctrl/⌘ + 单击仍可打开链接
+   · Ctrl/⌘ + S 或 ?export=1：导出全部改动 JSON（可写回 HTML 源文件）
    · ?reset=1 清空本页改动；?reset=all 清空全站改动
-   · Esc 取消本次编辑，Enter 结束编辑并保存
+   · Esc 取消本次编辑
    注意：改动只存在当前浏览器。用 scripts/serve.sh 起本地服务时
    各页面共享存储；file:// 双击预览时部分浏览器会按文件隔离。
    ============================================================ */
@@ -16,17 +19,31 @@
   'use strict';
 
   var PREFIX = 'proj2026:text:';
+  var EDIT_SESSION = 'proj2026:editMode';
   var page = (document.body.className.match(/\btheme-([\w-]+)/) || [])[1] || 'page';
   var KEY = PREFIX + page;
 
-  var storeOK = true;
-  var memory = {};
+  var storeOK = true, memory = {};
   try {
     localStorage.setItem(PREFIX + '__probe', '1');
     localStorage.removeItem(PREFIX + '__probe');
   } catch (e) {
     storeOK = false;
   }
+
+  function sessionGet() {
+    try { return sessionStorage.getItem(EDIT_SESSION); } catch (e) { return null; }
+  }
+  function sessionSet(v) {
+    try {
+      if (v === null) sessionStorage.removeItem(EDIT_SESSION);
+      else sessionStorage.setItem(EDIT_SESSION, v);
+    } catch (e) { /* 隐私模式下忽略 */ }
+  }
+
+  var hasEditParam = /[?&]edit=1\b/.test(location.search);
+  if (hasEditParam) sessionSet('1');
+  var isEditing = hasEditParam || sessionGet() === '1';
 
   var SKIP = {
     SCRIPT: 1, STYLE: 1, NOSCRIPT: 1, TEXTAREA: 1, INPUT: 1,
@@ -64,6 +81,15 @@
     return false;
   }
 
+  function hasTargetAncestor(el) {
+    var p = el.parentElement;
+    while (p && p !== document.body) {
+      if (p.__txTarget) return true;
+      p = p.parentElement;
+    }
+    return false;
+  }
+
   function sanitize(html) {
     return html
       .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '')
@@ -71,19 +97,20 @@
       .replace(/javascript\s*:/gi, '');
   }
 
-  /* ---------- 收集编辑单元：只取最外层含文字的元素，避免嵌套 ---------- */
+  /* ---------- 收集编辑单元（两种模式结果一致，便于导出定位） ---------- */
   var targets = [], bySig = {};
   var nodes = document.querySelectorAll('body *');
   for (var i = 0; i < nodes.length; i++) {
     var el = nodes[i];
     if (SKIP[el.tagName]) continue;
     if (el.closest('svg, button, [data-reset-group], .progress, script, style')) continue;
-    if (el.closest('[data-tx]')) continue;           // 祖先已是编辑单元
+    if (hasTargetAncestor(el)) continue;             // 只取最外层，避免嵌套
     if (!ownText(el)) continue;
 
     var path = cssPath(el);
     var sig = hash(path) + '-' + i;
-    el.setAttribute('data-tx', sig);
+    el.__txTarget = true;
+    if (isEditing) el.setAttribute('data-tx', sig);  // 非编辑模式完全不碰 DOM 属性
     var t = { el: el, sig: sig, def: el.innerHTML, path: path };
     targets.push(t);
     bySig[sig] = t;
@@ -116,17 +143,18 @@
       doomed.forEach(function (k) { localStorage.removeItem(k); });
     }
     memory = {};
-    location.replace(location.pathname);
+    location.replace(location.pathname + (isEditing ? '?edit=1' : ''));
     return;
   }
 
   if (/[?&]reset=1\b/.test(qs)) {
     if (storeOK) { try { localStorage.removeItem(KEY); } catch (e) {} }
     delete memory[KEY];
-    location.replace(location.pathname);
+    location.replace(location.pathname + (isEditing ? '?edit=1' : ''));
     return;
   }
 
+  /* 已保存的改动在两种模式下都显示（那是用户自己改的内容） */
   var saved = readStore();
   targets.forEach(function (t) {
     if (Object.prototype.hasOwnProperty.call(saved, t.sig) && typeof saved[t.sig] === 'string') {
@@ -168,11 +196,44 @@
     setTimeout(function () { URL.revokeObjectURL(url); }, 1500);
   }
 
-  if (/[?&]export=1\b/.test(qs)) exportEdits();
+  if (/[?&]export=1\b/.test(qs)) {
+    exportEdits();
+    try {
+      var u0 = new URL(location.href);
+      u0.searchParams.delete('export');
+      history.replaceState(null, '', u0.toString());
+    } catch (e) { /* file:// 下忽略 */ }
+  }
 
-  /* ---------- 编辑交互 ---------- */
+  /* ---------- 模式切换 ---------- */
   var active = null;
 
+  function go(edit) {
+    var u = new URL(location.href);
+    if (edit) u.searchParams.set('edit', '1');
+    else u.searchParams.delete('edit');
+    sessionSet(edit ? '1' : null);
+    location.href = u.toString();
+  }
+
+  function enterEdit() { if (!isEditing) go(true); }
+  function exitEdit() {
+    if (!isEditing) return;
+    if (active) commit(false);                 // 退出前把正在编辑的内容存好
+    go(false);
+  }
+
+  function button(cls, text, title, onClick) {
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.className = cls;
+    b.textContent = text;
+    if (title) { b.title = title; b.setAttribute('aria-label', title); }
+    b.addEventListener('click', onClick);
+    return b;
+  }
+
+  /* ---------- 编辑交互（仅编辑模式注册） ---------- */
   function flash(el) {
     if (!el || !el.classList) return;
     el.classList.remove('tx-saved');
@@ -194,7 +255,6 @@
     } else {
       el.innerHTML = sanitize(el.innerHTML);
     }
-
     el.removeAttribute('contenteditable');
     el.removeAttribute('spellcheck');
 
@@ -228,29 +288,61 @@
     return node && node.closest ? node.closest('[data-tx]') : null;
   }
 
-  document.addEventListener('click', function (e) {
-    var el = closestTx(e.target);
-    if (!el) { if (active) commit(false); return; }
-    /* 带修饰键时放行，让链接按浏览器原生行为打开 */
-    if (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || e.button !== 0) return;
-    if (active === el) return;               // 已在编辑中，交给浏览器放置光标
-    e.preventDefault();                      // 阻止链接跳转 / 标签勾选
-    e.stopPropagation();
-    activate(el);
-  }, true);
+  if (isEditing) {
+    document.body.classList.add('is-editing');
 
-  document.addEventListener('focusout', function (e) {
-    if (!active) return;
-    if (e.target === active || (active.contains && active.contains(e.target))) commit(false);
-  }, true);
+    document.addEventListener('click', function (e) {
+      var el = closestTx(e.target);
+      if (!el) { if (active) commit(false); return; }
+      /* 工具条按钮 / 带修饰键时放行，让链接按浏览器原生行为打开 */
+      if (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || e.button !== 0) return;
+      if (e.target.closest('.edit-toolbar')) return;
+      if (active === el) return;
+      e.preventDefault();                     // 编辑模式内阻止链接跳转 / 标签勾选
+      e.stopPropagation();
+      activate(el);
+    }, true);
 
+    document.addEventListener('focusout', function (e) {
+      if (!active) return;
+      if (e.target === active || (active.contains && active.contains(e.target))) commit(false);
+    }, true);
+
+    /* 编辑模式工具条 */
+    var bar = document.createElement('div');
+    bar.className = 'edit-toolbar';
+    var tip = document.createElement('span');
+    tip.className = 'edit-toolbar__tip';
+    tip.textContent = '编辑模式 · 单击任意文字修改，Enter 或点别处保存，Esc 取消';
+    bar.appendChild(tip);
+    bar.appendChild(button('edit-toolbar__btn', '↺ 重置本页', '清空本页文字改动', function () {
+      if (!window.confirm('确定清空本页的文字改动吗？')) return;
+      if (active) commit(false);
+      if (storeOK) { try { localStorage.removeItem(KEY); } catch (e) {} }
+      delete memory[KEY];
+      location.reload();
+    }));
+    bar.appendChild(button('edit-toolbar__btn edit-toolbar__btn--primary', '✓ 退出编辑', '退出编辑模式（Ctrl / ⌘ + E）', exitEdit));
+    document.body.appendChild(bar);
+  } else {
+    /* 非编辑模式：唯一新增的可见元素 —— 右下角入口 */
+    var launcher = button('edit-launcher', '✎', '进入编辑模式（Ctrl / ⌘ + E）', enterEdit);
+    document.body.appendChild(launcher);
+  }
+
+  /* ---------- 快捷键（两种模式都可用） ---------- */
   document.addEventListener('keydown', function (e) {
+    if ((e.ctrlKey || e.metaKey) && (e.key === 'e' || e.key === 'E')) {
+      e.preventDefault();
+      isEditing ? exitEdit() : enterEdit();
+      return;
+    }
     if ((e.ctrlKey || e.metaKey) && (e.key === 's' || e.key === 'S')) {
       e.preventDefault();
       exportEdits();
       return;
     }
-    if (!active) return;
+    if (!isEditing || !active) return;
     if (e.key === 'Escape') {
       e.preventDefault();
       commit(true);

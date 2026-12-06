@@ -266,10 +266,42 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
   *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
 }
 
-/* ---------- 所见即所得文字编辑（inline-edit.js） ----------
-   平时只有极淡的 hover 提示，不渲染任何按钮或工具条。 */
-[data-tx] { cursor: text; border-radius: 3px; }
-[data-tx]:hover:not([contenteditable="true"]) {
+/* ---------- 编辑模式与所见即所得文字编辑（inline-edit.js） ----------
+   非编辑模式：不写 data-tx、不拦截点击，页面与原来完全一致，
+   仅右下角一个半透明 ✎ 入口；编辑模式才出现虚线提示与工具条。 */
+.edit-launcher {
+  position: fixed; right: 18px; bottom: 18px; z-index: 50;
+  width: 40px; height: 40px; padding: 0;
+  display: grid; place-items: center;
+  border: 1px solid var(--c-line); border-radius: 50%;
+  background: var(--c-paper); color: var(--c-ink);
+  font-size: 1.15rem; line-height: 1;
+  box-shadow: 0 4px 14px rgba(70, 55, 46, .18);
+  opacity: .5; cursor: pointer;
+  transition: opacity .18s ease, transform .18s ease;
+}
+.edit-launcher:hover { opacity: 1; transform: translateY(-2px); }
+
+.edit-toolbar {
+  position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%);
+  z-index: 50; display: flex; flex-wrap: wrap; align-items: center;
+  justify-content: center; gap: 8px;
+  max-width: calc(100% - 32px); padding: 8px 12px;
+  border: 1px solid var(--c-line); border-radius: 999px;
+  background: var(--c-paper); box-shadow: 0 8px 24px rgba(70, 55, 46, .20);
+  font-size: .78rem;
+}
+.edit-toolbar__tip { color: var(--c-ink-soft); white-space: nowrap; }
+.edit-toolbar__btn {
+  padding: 5px 12px; border: 1px solid var(--c-line); border-radius: 999px;
+  background: #fff; color: var(--c-ink); font-size: .78rem; white-space: nowrap;
+}
+.edit-toolbar__btn:hover { border-color: var(--c-ink-soft); }
+.edit-toolbar__btn--primary { background: var(--c-navy); border-color: var(--c-navy); color: #fff; }
+.edit-toolbar__btn--primary:hover { filter: brightness(1.1); }
+
+.is-editing [data-tx] { cursor: text; border-radius: 3px; }
+.is-editing [data-tx]:hover:not([contenteditable="true"]) {
   outline: 1px dashed rgba(70, 55, 46, .30);
   outline-offset: 3px;
 }
