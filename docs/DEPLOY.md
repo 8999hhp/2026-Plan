@@ -1,6 +1,7 @@
 # 云主机上线手册（nginx）
 
-> 阶段 C：等你对本地站点满意之后再执行。配置与脚本已全部备好，按顺序操作即可。
+> **阶段 C 已完成（2026-12-09）：站点已上线，公网地址 <http://8.163.96.235/>。**
+> 下面是通用的上线/更新手册；本次实际部署的环境差异与结果见第 9 节。
 > 前提：一台可 SSH 登录的云主机、已安装 nginx、安全组/防火墙放行 80（以及 443）。
 
 ---
@@ -161,5 +162,64 @@ sudo certbot renew --dry-run
 | 404 on `/q1/` | 未走到 `index` 或路径不对 | 确认 `q1/index.html` 存在；`nginx -T` 看实际 root |
 | 页面无样式 | 资源 404 或缓存 | 查看浏览器 Network；强刷；确认 `assets/` 权限 |
 | 改了内容没变化 | 浏览器缓存 | Ctrl+F5；确认 html 的 `no-cache` 生效 |
+| 页面变成无样式纯文本 | `nginx.conf` 缺少 `include mime.types` | 见第 9 节；CSS 必须以 `text/css` 返回 |
+| reload 后立刻测仍是 404 | reload 异步，旧 worker 尚未退出 | 等 1–2 秒再验证 |
 | `nginx -t` 失败 | 配置语法 / 端口冲突 | 按报错行号修；`ss -lntp \| grep :80` |
 | 外网打不开 | 安全组 | 云厂商控制台放行 80/443 |
+
+---
+
+## 9. 本次实际上线记录（2026-12-09）
+
+| 项 | 实际值 |
+|---|---|
+| 云主机 | 阿里云 ECS，`cn-guangzhou`，Ubuntu 22.04.5 LTS |
+| 公网 IP | `8.163.96.235` |
+| 访问地址 | <http://8.163.96.235/>（HTTP，80 端口已放行） |
+| nginx | 1.18.0（Ubuntu 包），已运行 |
+| 站点目录 | `/var/www/projetos-2026`（`git clone` 自 GitHub 公共仓库） |
+| 配置位置 | `/etc/nginx/conf.d/projetos-2026.conf`（本项目 `nginx/projetos-2026.conf` 的副本，加了 `default_server`） |
+| 上线版本 | `main` @ `7b7d67b`（v0.5.0） |
+| 更新方式 | 本地 `git push` → 服务器 `cd /var/www/projetos-2026 && sudo bash scripts/deploy.sh` |
+
+### 这台机器的两个特殊点（已处理，换机/重装时需注意）
+
+1. **`/etc/nginx/nginx.conf` 被精简过**，原本只有：
+
+   ```nginx
+   events {}
+   http {
+       server { listen 80; server_name localhost; root /var/www/nginxsite; }
+   }
+   ```
+
+   既没有 `include /etc/nginx/conf.d/*.conf;`，也没有 `include /etc/nginx/mime.types;`。
+   本次上线在 `http` 块补上：
+
+   ```nginx
+   include /etc/nginx/mime.types;
+   default_type application/octet-stream;
+   ...
+   include /etc/nginx/conf.d/*.conf;
+   ```
+
+   **缺少 `mime.types` 会让 CSS/JS 以 `application/octet-stream` 返回，配合本项目的
+   `X-Content-Type-Options: nosniff` 会被浏览器拒绝，页面变成无样式纯文本**
+   （首次部署时实际踩到，已修复）。原配置备份为 `/etc/nginx/nginx.conf.bak.projetos-2026`。
+2. **保留了原有的 `localhost` 测试站点**（`/var/www/nginxsite`，Host 为 `localhost` 时命中）。
+   本站配置用 `listen 80 default_server;` 接管其它所有 Host，因此公网 IP / 任意域名访问都落到本站。
+
+### 两个已知现象
+
+- `systemctl reload nginx` 是异步的：部署脚本里紧跟其后的 curl 可能仍被旧 worker 处理，
+  出现短暂 404。**等 1–2 秒再验证**即可，不是配置问题。
+- 直接访问 `/404.html` 返回 404 状态码是设计如此（`location = /404.html { internal; }`），
+  真实 404 由 `error_page` 内部重定向渲染该页。
+
+### 验证结果
+
+- 公网 `/`、`/q1/` ~ `/q4/`、CSS / JS / 图片 / favicon 全部 200，Content-Type 正确
+  （`text/css`、`application/javascript`、`image/jpeg`、`image/svg+xml`）
+- `/.git/HEAD` → 403（隐藏目录已禁止）；不存在的路径 → 404 且渲染站点自带 404 页
+- 无头浏览器截图确认样式完整；`/?edit=1` 下编辑模式、35 个可编辑块、链接停用均生效
+- 尚未配置域名与 HTTPS（443 未放行）；需要时按第 6 节用 certbot 处理

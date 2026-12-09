@@ -3,6 +3,8 @@
 根据 5 张「PROJETOS 2026」素材图制作的静态网站：首页总览，点击进入 Q1–Q4 四个季度页面。
 纯 HTML + CSS + 原生 JS，零依赖、零构建，本地双击即可预览，nginx 直接托管即可上线。
 
+**线上访问：<http://8.163.96.235/>**（已部署到云主机 nginx，所有人可直接打开）
+
 ---
 
 ## 快速开始（阶段 A · 本地）
@@ -66,9 +68,11 @@ bash scripts/serve.sh          # 启动 http://localhost:8000
 | B | git 管理 + GitHub 版本备份 | `git add / commit / push`，见 `scripts/push-github.sh` | `docs/GIT-GITHUB.md` |
 | C | 云主机 nginx 上线 | `git clone` + 加载 `nginx/projetos-2026.conf` | `docs/DEPLOY.md` |
 
-**当前状态：阶段 A 已完成（站点 + 文档 + 部署配置齐备）；阶段 B 已完成——
+**当前状态：阶段 A、B、C 均已完成 —— 网站已上线，所有人可通过
+<http://8.163.96.235/> 访问**（云主机 nginx，静态文件由 GitHub 仓库 clone 到 `/var/www/projetos-2026`）。
 `main` 分支与 `v0.1.0` ~ `v0.5.0` 标签已推送到 <https://github.com/8999hhp/2026-Plan.git>。
-阶段 C 待你满意后再执行，nginx 配置与部署脚本已备好。**
+后续更新：本地 `git push` 后，在服务器执行 `cd /var/www/projetos-2026 && sudo bash scripts/deploy.sh`，
+详见 `docs/DEPLOY.md`。**
 
 ---
 
