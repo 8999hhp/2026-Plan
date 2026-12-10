@@ -13,6 +13,7 @@
    · Ctrl/⌘ + S 或 ?export=1：导出全部改动 JSON（可写回 HTML 源文件）
    · ?reset=1 清空本页改动；?reset=all 清空全站改动
    · Esc 取消本次编辑
+   · 待办 / BINGO 清单的增删由 checklist.js 负责；新增的项会自动纳入编辑
    注意：改动只存在当前浏览器。用 scripts/serve.sh 起本地服务时
    各页面共享存储；file:// 双击预览时部分浏览器会按文件隔离。
    ============================================================ */
@@ -64,11 +65,34 @@
     return (h >>> 0).toString(36);
   }
 
+  /* 旧版路径算法：只在升级时用来把历史改动迁移到稳定签名 */
+  function legacyCssPath(el) {
+    var parts = [];
+    while (el && el.nodeType === 1 && el !== document.body) {
+      var seg = el.tagName.toLowerCase();
+      if (el.id) { parts.unshift('#' + el.id); break; }
+      if (typeof el.className === 'string' && el.className.trim()) {
+        seg += '.' + el.className.trim().split(/\s+/).join('.');
+      }
+      var idx = 1, sib = el;
+      while ((sib = sib.previousElementSibling)) if (sib.tagName === el.tagName) idx++;
+      parts.unshift(seg + ':nth-of-type(' + idx + ')');
+      el = el.parentElement;
+    }
+    return parts.join('>');
+  }
+
   function cssPath(el) {
     var parts = [];
     while (el && el.nodeType === 1 && el !== document.body) {
       var seg = el.tagName.toLowerCase();
       if (el.id) { parts.unshift('#' + el.id); break; }
+      /* 清单项带稳定 data-item-id：从这里截断，前后增删项都不会改变路径 */
+      var iid = el.getAttribute && el.getAttribute('data-item-id');
+      if (iid) {
+        parts.unshift(seg + '[data-item-id="' + iid.replace(/"/g, '') + '"]');
+        break;
+      }
       if (typeof el.className === 'string' && el.className.trim()) {
         seg += '.' + el.className.trim().split(/\s+/).join('.');
       }
@@ -106,23 +130,41 @@
 
   /* ---------- 收集编辑单元（两种模式结果一致，便于导出定位） ---------- */
   var targets = [], bySig = {};
-  var nodes = document.querySelectorAll('body *');
-  for (var i = 0; i < nodes.length; i++) {
-    var el = nodes[i];
-    if (SKIP[el.tagName]) continue;
-    if (el.closest('svg, button, [data-reset-group], .progress, script, style')) continue;
-    if (hasTargetAncestor(el)) continue;             // 只取最外层，避免嵌套
-    if (!ownText(el)) continue;
+  var SKIP_SEL = 'svg, button, [data-reset-group], .progress, script, style, [data-edit-ui]';
+
+  function registerTarget(el) {
+    if (!el || el.nodeType !== 1 || el.__txTarget) return null;
+    if (SKIP[el.tagName]) return null;
+    if (el.closest && el.closest(SKIP_SEL)) return null;
+    if (hasTargetAncestor(el)) return null;          // 只取最外层，避免嵌套
+    if (!ownText(el)) return null;
 
     var path = cssPath(el);
-    var sig = hash(path) + '-' + i;
-    el.__txTarget = true;
-    if (isEditing) el.setAttribute('data-tx', sig);  // 非编辑模式完全不碰 DOM 属性
+    var base = hash(path), sig = base, n = 2;
+    while (bySig[sig]) { sig = base + '-' + n; n++; } // DOM 内同路径元素的稳定序号
     var qn = el.getAttribute && el.getAttribute('data-qname');
     var t = { el: el, sig: sig, def: el.innerHTML, path: path, qname: qn || null };
+    el.__txSig = sig;
+    el.__txTarget = true;
     targets.push(t);
     bySig[sig] = t;
+    if (isEditing) el.setAttribute('data-tx', sig);  // 非编辑模式完全不碰 DOM 属性
+    return t;
   }
+
+  /* 新增清单项后，从点击位置向上找最近的可用编辑单元并即时登记 */
+  function editableAt(node) {
+    var el = node;
+    while (el && el.nodeType === 1 && el !== document.body) {
+      var t = registerTarget(el);
+      if (t) return t;
+      el = el.parentElement;
+    }
+    return null;
+  }
+
+  var nodes = document.querySelectorAll('body *');
+  for (var i = 0; i < nodes.length; i++) registerTarget(nodes[i]);
 
   /* ---------- 读写存储 ---------- */
   function readStore() {
@@ -146,7 +188,8 @@
       var doomed = [];
       for (var j = 0; j < localStorage.length; j++) {
         var kk = localStorage.key(j);
-        if (kk && kk.indexOf(PREFIX) === 0) doomed.push(kk);
+        if (kk && (kk.indexOf(PREFIX) === 0 || kk.indexOf('proj2026:items:') === 0 ||
+                   kk.indexOf('proj2026:sig-migrated:') === 0)) doomed.push(kk);
       }
       doomed.forEach(function (k) { localStorage.removeItem(k); });
       try { localStorage.removeItem('proj2026:qnames'); } catch (e) {}
@@ -157,11 +200,49 @@
   }
 
   if (/[?&]reset=1\b/.test(qs)) {
-    if (storeOK) { try { localStorage.removeItem(KEY); } catch (e) {} }
+    if (storeOK) {
+      try {
+        localStorage.removeItem(KEY);
+        localStorage.removeItem('proj2026:items:' + page);
+        localStorage.removeItem('proj2026:sig-migrated:' + page);
+      } catch (e) {}
+    }
     delete memory[KEY];
     location.replace(location.pathname + (isEditing ? '?edit=1' : ''));
     return;
   }
+
+  /* ---------- 历史签名 → 稳定签名（仅升级后迁移一次） ----------
+     v0.7.0 前签名含全局 DOM 序号，增删清单项会让后面的项错位。
+     这里按当前 DOM 顺序重建旧签名，把已保存的文字搬到新签名下。 */
+  var MIG_FLAG = 'proj2026:sig-migrated:' + page;
+  (function migrateLegacyKeys() {
+    if (!storeOK) return;
+    try { if (localStorage.getItem(MIG_FLAG) === '1') return; } catch (e) { return; }
+    var raw = {};
+    try { raw = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) {}
+    if (!Object.keys(raw).length) {
+      try { localStorage.setItem(MIG_FLAG, '1'); } catch (e) {}
+      return;
+    }
+    var next = {}, all = document.querySelectorAll('body *');
+    for (var m = 0; m < all.length; m++) {
+      var node = all[m];
+      if (!node.__txSig) continue;
+      var oldSig = hash(legacyCssPath(node)) + '-' + m;
+      if (Object.prototype.hasOwnProperty.call(raw, oldSig) && typeof raw[oldSig] === 'string') {
+        next[node.__txSig] = raw[oldSig];
+      }
+    }
+    targets.forEach(function (t) {
+      if (Object.prototype.hasOwnProperty.call(raw, t.sig)) next[t.sig] = raw[t.sig];
+    });
+    Object.keys(raw).forEach(function (k) { if (!next[k]) next[k] = raw[k]; });
+    try {
+      localStorage.setItem(KEY, JSON.stringify(next));
+      localStorage.setItem(MIG_FLAG, '1');
+    } catch (e) {}
+  })();
 
   /* 已保存的改动在两种模式下都显示（那是用户自己改的内容） */
   var saved = readStore();
@@ -193,6 +274,19 @@
     /* 季度名是跨页共享的，单独导出，写回 HTML 时才能全站一致 */
     try { out.qnames = JSON.parse(localStorage.getItem('proj2026:qnames') || '{}'); }
     catch (e) { out.qnames = {}; }
+    /* 待办 / BINGO 清单的新增与删除，写回 HTML 时按 ids + added 重建 */
+    out.items = {};
+    if (storeOK) {
+      try {
+        for (var q = 0; q < localStorage.length; q++) {
+          var ik = localStorage.key(q);
+          if (ik && ik.indexOf('proj2026:items:') === 0) {
+            out.items[ik.slice('proj2026:items:'.length)] =
+              JSON.parse(localStorage.getItem(ik) || '{}');
+          }
+        }
+      } catch (e) {}
+    }
     targets.forEach(function (t) {
       out.paths[t.sig] = { page: page, selector: t.path, defaultHTML: t.def,
                            qname: t.qname || undefined };
@@ -345,7 +439,12 @@
         e.stopPropagation();                 // 挡住 app.js 绑在元素上的 click / change
       }
 
-      var el = closestTx(e.target);
+      var hit = closestTx(e.target);
+      if (!hit && isEditing) {
+        var t = editableAt(e.target);   // 新增的清单项：即时登记为编辑单元
+        hit = t ? t.el : null;
+      }
+      var el = hit;
       if (!el) { if (active) commit(false); return; }
       if (active === el) return;
       activate(el);                          // 文字照常进入编辑（含链接内文字）
@@ -373,7 +472,13 @@
     bar.appendChild(button('edit-toolbar__btn', '↺ 重置本页', '清空本页文字改动', function () {
       if (!window.confirm('确定清空本页的文字改动吗？')) return;
       if (active) commit(false);
-      if (storeOK) { try { localStorage.removeItem(KEY); } catch (e) {} }
+      if (storeOK) {
+        try {
+          localStorage.removeItem(KEY);
+          localStorage.removeItem('proj2026:items:' + page);
+          localStorage.removeItem(MIG_FLAG);
+        } catch (e) {}
+      }
       delete memory[KEY];
       location.reload();
     }));
@@ -419,4 +524,14 @@
       if (active) active.blur();
     }
   }, true);
+
+  /* 供 checklist.js 新增清单项后登记新的可编辑文字 */
+  window.Proj2026InlineEdit = {
+    refresh: function () {
+      if (!isEditing) return;
+      var all = document.querySelectorAll('body *');
+      for (var r = 0; r < all.length; r++) registerTarget(all[r]);
+    },
+    targets: targets
+  };
 })();

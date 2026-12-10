@@ -87,15 +87,32 @@
     });
   }
 
-  // 恢复勾选状态并绑定事件
-  boxes.forEach(function (cb) {
+  // 恢复勾选状态并绑定事件（checklist.js 新增的项也会调用 bind）
+  function bindBox(cb) {
+    if (!cb || cb.__bound) return;
+    cb.__bound = true;
     var k = key(cb.dataset.group, cb.dataset.index);
     cb.checked = read(k);
     cb.addEventListener('change', function () {
       write(k, cb.checked);
       renderProgress();
     });
-  });
+  }
+  boxes.forEach(bindBox);
+
+  function clearIndex(group, index) {
+    var k = key(group, index);
+    if (storageOK) { try { localStorage.removeItem(k); } catch (e) {} }
+    delete memory[k];
+  }
+
+  /* 供 checklist.js 在编辑模式增删清单项后调用 */
+  window.Proj2026Progress = {
+    bind: bindBox,
+    render: renderProgress,
+    clearIndex: clearIndex,
+    clearGroup: clearGroup
+  };
 
   // 「重置本季度进度」按钮
   Array.prototype.slice.call(document.querySelectorAll('[data-reset-group]')).forEach(function (btn) {

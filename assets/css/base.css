@@ -300,10 +300,38 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
 .edit-toolbar__btn--primary { background: var(--c-navy); border-color: var(--c-navy); color: #fff; }
 .edit-toolbar__btn--primary:hover { filter: brightness(1.1); }
 
+/* ---------- 编辑模式：待办 / BINGO 清单增删（checklist.js） ----------
+   默认隐藏，只有 body.is-editing 才显示；非编辑模式 DOM 结构不变、
+   外观与交互完全不变。 */
+.checklist-controls,
+.checklist-remove { display: none; }
+body.is-editing .checklist-controls {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px;
+  margin: -4px 0 12px; padding-left: 2px;
+}
+.checklist-add {
+  padding: 5px 12px; border: 1px dashed var(--c-navy); border-radius: 999px;
+  background: rgba(255,255,255,.75); color: var(--c-navy);
+  font-size: .78rem; line-height: 1.4; cursor: pointer;
+}
+.checklist-add:hover { background: #fff; border-style: solid; }
+.checklist-controls__hint { font-size: .72rem; color: var(--c-ink-soft); }
+body.is-editing [data-checklist] > [data-item-id] { position: relative; }
+body.is-editing .checklist-remove {
+  position: absolute; top: 6px; right: 6px; z-index: 2;
+  display: grid; place-items: center;
+  width: 22px; height: 22px; padding: 0;
+  border: 1px solid rgba(163, 51, 51, .35); border-radius: 6px;
+  background: rgba(255,255,255,.9); color: #a33;
+  font-size: 15px; line-height: 1; cursor: pointer;
+}
+body.is-editing .checklist-remove:hover { background: #a33; border-color: #a33; color: #fff; }
+
 /* 编辑模式：链接 / 按钮 / 勾选已停用，用中性光标明确反馈；
-   后面的 [data-tx] 规则优先级更高，文字块仍显示 text 光标。 */
+   后面的 [data-tx] 规则优先级更高，文字块仍显示 text 光标；
+   清单增删按钮是编辑模式自己的 UI，保留手型光标。 */
 .is-editing a,
-.is-editing button:not(.edit-toolbar__btn):not(.edit-launcher),
+.is-editing button:not(.edit-toolbar__btn):not(.edit-launcher):not(.checklist-add):not(.checklist-remove),
 .is-editing label,
 .is-editing input { cursor: default; }
 

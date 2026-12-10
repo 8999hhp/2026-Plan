@@ -76,7 +76,8 @@ projetos-2026/                      ← git 仓库根，也是 nginx 的 root
 │   │   ├── base.css                ← CSS 变量、重置、排版、组件、动效、文字编辑态样式
 │   │   └── pages.css               ← 首页与季度页的布局、响应式
 │   ├── js/
-│   │   ├── app.js                  ← 标签高亮、待办勾选、进度条、localStorage 读写
+│   │   ├── app.js                  ← 标签高亮、待办勾选、进度条、localStorage 读写（暴露 bind/render/clearIndex）
+│   │   ├── checklist.js            ← 编辑模式清单增删：稳定 data-item-id、结构 store、新增/删除 UI
 │   │   ├── inline-edit.js          ← 编辑模式开关、单击文字编辑、保存/恢复、导出改动 JSON（提交时派发 namechange）
 │   │   └── quarter-names.js        ← 季度名全站联动：共享 store、同名位置同步、title/desc/alt 替换、跨页同步
 │   ├── img/                        ← 5 张素材图（已改成语义化 ASCII 文件名）
@@ -185,7 +186,9 @@ sanitize(innerHTML) → 与默认值比对 → 写入 localStorage  proj2026:tex
 
 - 两种模式都收集同一套编辑单元（只是默认不写 `data-tx` 属性），因此导出的 `selector` 与存储签名始终对得上。
 - 只取最外层含文字的元素，保证编辑单元**互不嵌套**，恢复内容时不会破坏子节点引用。
-- 签名由 CSS 路径 hash + 遍历序号组成，不依赖会变化的文本内容（进度数字等动态文本已排除）。
+- 签名由稳定 CSS 路径 hash + 同路径序号组成，不依赖会变化的文本内容（进度数字等动态文本已排除）；
+  清单项路径在 `data-item-id` 处截断，所以增删前后项不会让其它已保存文字错位。
+  首次加载会把旧版「路径 hash + 全局 DOM 序号」的签名迁移到新签名（一次性）。
 - 已保存的改动在两种模式下都会显示；`?reset=1` / `?reset=all` 可清空。
 - **交互锁定是双保险**：结构性移除 `href` + 禁用勾选框（连右键 / 中键等浏览器级行为也失效），
   事件层 `preventDefault` + `stopPropagation` 挡住点击与 `app.js` 的监听；
@@ -193,6 +196,26 @@ sanitize(innerHTML) → 与默认值比对 → 写入 localStorage  proj2026:tex
 - 退出编辑模式会重新加载页面，`href` 与 `disabled` 由原始 HTML 自动恢复；
   这些临时属性不写入 `localStorage`，也不进入导出 JSON。
 - 导出 JSON 里带 `selector` 与 `defaultHTML`，可据此把改动写回 HTML 并 `git push`，让云主机上的访客也看到。
+
+### 清单增删层（checklist.js）
+
+```
+页面加载：app.js 先绑定原有勾选框
+     ↓
+checklist.js 读取 proj2026:items:<page> → 按 ids 重排 / 移除 / 补回 added 项
+     ↓ 每一项带稳定 data-item-id = <group>-<index>（新增项用 n... 形式）
+inline-edit.js 收集编辑单元（路径在 data-item-id 处截断）→ quarter-names.js
+     ↓ 编辑模式
+清单下「＋ 新增一项」/ 每项「×」显示 → 点按写入结构 store
+     ↓
+调用 Proj2026Progress.bind / render 绑定新勾选框并刷新进度分母
+     ↓ 导出
+JSON 的 items 字段随 pages / qnames 一起写回 HTML 源文件
+```
+
+- 脚本顺序固定：`app.js` → `checklist.js` → `inline-edit.js` → `quarter-names.js`。
+- 增删按钮带 `data-edit-ui`，编辑模式的点击守卫放行它们，其余链接 / 按钮仍全部停用。
+- 非编辑模式控件 `display:none`、不写 `data-tx`，外观与交互与没有该层时完全一致。
 
 ### 季度名联动层（quarter-names.js）
 
