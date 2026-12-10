@@ -118,7 +118,8 @@
     var sig = hash(path) + '-' + i;
     el.__txTarget = true;
     if (isEditing) el.setAttribute('data-tx', sig);  // 非编辑模式完全不碰 DOM 属性
-    var t = { el: el, sig: sig, def: el.innerHTML, path: path };
+    var qn = el.getAttribute && el.getAttribute('data-qname');
+    var t = { el: el, sig: sig, def: el.innerHTML, path: path, qname: qn || null };
     targets.push(t);
     bySig[sig] = t;
   }
@@ -148,6 +149,7 @@
         if (kk && kk.indexOf(PREFIX) === 0) doomed.push(kk);
       }
       doomed.forEach(function (k) { localStorage.removeItem(k); });
+      try { localStorage.removeItem('proj2026:qnames'); } catch (e) {}
     }
     memory = {};
     location.replace(location.pathname + (isEditing ? '?edit=1' : ''));
@@ -188,8 +190,12 @@
     Object.keys(memory).forEach(function (k) {
       out.pages[k.slice(PREFIX.length)] = memory[k];
     });
+    /* 季度名是跨页共享的，单独导出，写回 HTML 时才能全站一致 */
+    try { out.qnames = JSON.parse(localStorage.getItem('proj2026:qnames') || '{}'); }
+    catch (e) { out.qnames = {}; }
     targets.forEach(function (t) {
-      out.paths[t.sig] = { page: page, selector: t.path, defaultHTML: t.def };
+      out.paths[t.sig] = { page: page, selector: t.path, defaultHTML: t.def,
+                           qname: t.qname || undefined };
     });
 
     var blob = new Blob([JSON.stringify(out, null, 2)], { type: 'application/json' });
@@ -267,11 +273,25 @@
     el.removeAttribute('spellcheck');
 
     var out = {};
+    var changedName = null;
     targets.forEach(function (x) {
-      if (x.el.innerHTML !== x.def) out[x.sig] = x.el.innerHTML;
+      if (x.el.innerHTML !== x.def) {
+        out[x.sig] = x.el.innerHTML;
+        if (x.qname && !cancel) {
+          changedName = { quarter: x.qname, value: x.el.textContent.trim() };
+        }
+      }
     });
     saved = out;
     writeStore(out);
+    /* 季度名改动 → 通知联动脚本同步全站所有同名位置 */
+    if (changedName && changedName.value) {
+      try {
+        document.dispatchEvent(new CustomEvent('proj2026:namechange', {
+          detail: changedName
+        }));
+      } catch (e) { /* 老浏览器忽略 */ }
+    }
     flash(el);
   }
 

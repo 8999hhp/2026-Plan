@@ -56,6 +56,12 @@ bash scripts/serve.sh          # 启动 http://localhost:8000
 编辑模式内，**所有链接、按钮、勾选一律停用**：点链接任意位置（含空白处）、`Ctrl / ⌘ + 单击`、中键、键盘 `Enter` 都不会跳转或触发；勾选框被禁用，点待办 / BINGO 格子不会打卡，`重置本季度进度` 按钮也不会执行。工具条自身的「↺ 重置本页」「✓ 退出编辑」仍可用。要恢复跳转与勾选，请先「✓ 退出编辑」。
 改动按页面存在浏览器 `localStorage`（`proj2026:text:<page>`），刷新后仍有效，退出编辑模式后改过的文字依然显示；
 **只对你当前这台设备 / 浏览器生效**，不会自动同步到 GitHub 或云主机。
+
+**季度名称全站联动**：`CLUBE P.A.`、`BINGO`、`SCINTILLA`、`CAPAS LIVROS` 这四个名字在首页卡片、
+季度页大标题 / 顶部标签 / 图片说明 / 页脚 / 上下季跳转 / 404 页等共 50 处出现，它们已关联为同一个值。
+在编辑模式里改动**任意一处**，同页其它位置立即同步，其它页面下次打开时也自动更新；
+页面标题、meta 描述、图片 alt 里的同名文字也会一起替换。名字存在共享 key `proj2026:qnames`，
+并随导出 JSON 的 `qnames` 字段一起导出。
 三处不参与编辑：`重置本季度进度` 按钮文字、进度条上的数字、素材图片里印着的文字（位图）。
 
 ---
@@ -70,7 +76,7 @@ bash scripts/serve.sh          # 启动 http://localhost:8000
 
 **当前状态：阶段 A、B、C 均已完成 —— 网站已上线，所有人可通过
 <http://8.163.96.235/> 访问**（云主机 nginx，静态文件由 GitHub 仓库 clone 到 `/var/www/projetos-2026`）。
-`main` 分支与 `v0.1.0` ~ `v0.5.0` 标签已推送到 <https://github.com/8999hhp/2026-Plan.git>。
+`main` 分支与 `v0.1.0` ~ `v0.6.0` 标签已推送到 <https://github.com/8999hhp/2026-Plan.git>。
 后续更新：本地 `git push` 后，在服务器执行 `cd /var/www/projetos-2026 && sudo bash scripts/deploy.sh`，
 详见 `docs/DEPLOY.md`。**
 

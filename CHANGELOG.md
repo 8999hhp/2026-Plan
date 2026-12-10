@@ -5,6 +5,29 @@
 > **上线记录（2026-12-09）**：站点已部署到云主机 nginx，公网地址 <http://8.163.96.235/>，
 > 详见 `docs/DEPLOY.md` 第 9 节。本次上线只调整服务器配置，仓库代码仍为 v0.5.0。
 
+## [v0.6.0] — 2026-12-10 · 季度名称全站联动
+
+### 新增
+- 新增 `assets/js/quarter-names.js`：季度名 `CLUBE P.A.` / `BINGO` / `SCINTILLA` / `CAPAS LIVROS`
+  在 6 个页面共 50 处出现，关联为共享值，改一处全站同步
+- 所有季度名位置用 `<span class="qname" data-qname="qX">` 标记；父元素里的编号 / 说明文字单独包 span，
+  使季度名成为独立编辑单元，其余文字仍各自可编辑
+- 名字改动存在共享 `localStorage` key `proj2026:qnames`；`inline-edit.js` 提交时派发
+  `proj2026:namechange` 事件触发联动；跨标签页用 `storage` 事件同步
+- 联动范围：所有同名可见位置 + `<title>` + `meta[description]` + `img[alt]`
+- 导出 JSON 新增 `qnames` 字段；`?reset=all` 会清空共享名字；脚本顺序固定为编辑脚本在前、联动脚本在后
+
+### 验证
+- 无头浏览器自测两轮共 21 项全通过：同页多处同步、连续改名、title/desc/alt 同步、
+  跨页面 iframe 同步、其它季度名与普通文字不误改、真实点击编辑→失焦提交→联动
+- 6 页共 50 处 `data-qname`（每页均含全部 4 个季度）；15 个 URL 全 200；3 个 JS `node --check` 通过
+- 视觉检查首页文字完整、无丢字错位；标记均为无样式 inline span，外观不变
+
+### 待办
+- [ ] 确认 `docs/CONTENT.md` 的账号与示例排期
+
+---
+
 ## [v0.5.0] — 2026-12-06 · 编辑模式内停用全部跳转与按钮
 
 ### 变更

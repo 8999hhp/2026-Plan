@@ -40,6 +40,7 @@
 | 数据 | `localStorage` | 无需后端/数据库即可保存勾选进度与文字改动；纯前端，nginx 只负责发文件 |
 | 文字编辑 | `assets/js/inline-edit.js` + `contenteditable` | **默认完全不启用**；点右下角 ✎ / `Ctrl/⌘+E` / `?edit=1` 进入编辑模式后才可点哪改哪；改动仅存本机浏览器 |
 | 交互锁定 | 编辑模式内移除 `a[href]`、禁用勾选框 + `click`/`auxclick`/`keydown` 捕获拦截 | 双保险保证改字时不会误跳转或误触发按钮；退出编辑模式重载页面即自动恢复 |
+| 季度名联动 | `assets/js/quarter-names.js` + `data-qname` | 季度名在 6 页共 50 处共享一个值；改一处全站同步，含 title/desc/alt；共享 key `proj2026:qnames` |
 
 **结论：整个网站就是一堆文件。** 本地开发、GitHub 备份、云主机上线三个环节操作的是同一份文件，
 不需要「打包」「编译」「环境变量」，这是本方案最重要的简化。
@@ -76,7 +77,8 @@ projetos-2026/                      ← git 仓库根，也是 nginx 的 root
 │   │   └── pages.css               ← 首页与季度页的布局、响应式
 │   ├── js/
 │   │   ├── app.js                  ← 标签高亮、待办勾选、进度条、localStorage 读写
-│   │   └── inline-edit.js          ← 编辑模式开关、单击文字编辑、保存/恢复、导出改动 JSON
+│   │   ├── inline-edit.js          ← 编辑模式开关、单击文字编辑、保存/恢复、导出改动 JSON（提交时派发 namechange）
+│   │   └── quarter-names.js        ← 季度名全站联动：共享 store、同名位置同步、title/desc/alt 替换、跨页同步
 │   ├── img/                        ← 5 张素材图（已改成语义化 ASCII 文件名）
 │   │   ├── cover-projetos-2026.jpg ← 原「…✨.jpg」绿色封面 → 首页
 │   │   ├── q1-clube-pa.jpg         ← 原「…✨ (4).jpg」黄色 → Q1
@@ -191,6 +193,24 @@ sanitize(innerHTML) → 与默认值比对 → 写入 localStorage  proj2026:tex
 - 退出编辑模式会重新加载页面，`href` 与 `disabled` 由原始 HTML 自动恢复；
   这些临时属性不写入 `localStorage`，也不进入导出 JSON。
 - 导出 JSON 里带 `selector` 与 `defaultHTML`，可据此把改动写回 HTML 并 `git push`，让云主机上的访客也看到。
+
+### 季度名联动层（quarter-names.js）
+
+```
+编辑季度名（任意一处 data-qname）→ inline-edit commit 派发 proj2026:namechange
+     ↓
+quarter-names 写入共享 store proj2026:qnames = { q1: "...", ... }
+     ↓
+apply(q, value)：本页所有 [data-qname=q] + <title> + meta[description] + img[alt] 立即替换
+     ↓
+其它标签页：storage 事件触发 applyAll；其它页面：下次加载时 applyAll 自动应用
+```
+
+- 季度名是跨页共享值，不随 per-page 文字存储；脚本顺序必须是 `inline-edit.js` → `quarter-names.js`，
+  保证先恢复本页文字、再用全局名字覆盖同名位置。
+- 名字元素用独立 `<span class="qname" data-qname="qX">` 包裹，父元素里的编号 / 说明文字单独包 span，
+  这样编辑单元互不嵌套，季度名是独立单元、其余文字仍可单独编辑。
+- 导出 JSON 的 `qnames` 字段记录共享名字，写回 HTML 时据此同步全部 50 处；`?reset=all` 清空。
 - 不参与编辑：按钮文字、`.progress` 内的动态数字、素材图片里印着的文字（位图）。
 
 ---
