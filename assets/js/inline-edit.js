@@ -143,7 +143,18 @@
     var base = hash(path), sig = base, n = 2;
     while (bySig[sig]) { sig = base + '-' + n; n++; } // DOM 内同路径元素的稳定序号
     var qn = el.getAttribute && el.getAttribute('data-qname');
-    var t = { el: el, sig: sig, def: el.innerHTML, path: path, qname: qn || null };
+    var qnEl = qn ? el : null;
+    /* 编辑单元是外层容器、名字在内层 span 时（如 q2 的 h1「BINGO 2026」），
+       把内层 [data-qname] 关联上来，否则改动永远不会触发季度名联动。 */
+    if (!qnEl && el.querySelector) {
+      var qchild = el.querySelector('[data-qname]');
+      if (qchild) {
+        qn = qchild.getAttribute('data-qname');
+        if (qn) qnEl = qchild;
+      }
+    }
+    var t = { el: el, sig: sig, def: el.innerHTML, path: path,
+              qname: qn || null, qnameEl: qnEl || null };
     el.__txSig = sig;
     el.__txTarget = true;
     targets.push(t);
@@ -192,7 +203,10 @@
                    kk.indexOf('proj2026:sig-migrated:') === 0)) doomed.push(kk);
       }
       doomed.forEach(function (k) { localStorage.removeItem(k); });
-      try { localStorage.removeItem('proj2026:qnames'); } catch (e) {}
+      try {
+        localStorage.removeItem('proj2026:qnames');
+        localStorage.removeItem('proj2026:qnames-history');
+      } catch (e) {}
     }
     memory = {};
     location.replace(location.pathname + (isEditing ? '?edit=1' : ''));
@@ -274,6 +288,8 @@
     /* 季度名是跨页共享的，单独导出，写回 HTML 时才能全站一致 */
     try { out.qnames = JSON.parse(localStorage.getItem('proj2026:qnames') || '{}'); }
     catch (e) { out.qnames = {}; }
+    try { out.qnamesHistory = JSON.parse(localStorage.getItem('proj2026:qnames-history') || '{}'); }
+    catch (e) { out.qnamesHistory = {}; }
     /* 待办 / BINGO 清单的新增与删除，写回 HTML 时按 ids + added 重建 */
     out.items = {};
     if (storeOK) {
@@ -369,15 +385,21 @@
     var out = {};
     var changedName = null;
     targets.forEach(function (x) {
-      if (x.el.innerHTML !== x.def) {
-        out[x.sig] = x.el.innerHTML;
-        if (x.qname && !cancel) {
-          changedName = { quarter: x.qname, value: x.el.textContent.trim() };
-        }
-      }
+      if (x.el.innerHTML !== x.def) out[x.sig] = x.el.innerHTML;
     });
     saved = out;
     writeStore(out);
+    /* 季度名只认「本次实际编辑的那个单元」。绝不能从遍历里挑：
+       联动改过的其它同名位置与 def 不同，会把新值覆盖成上一次的旧值，
+       导致标题只能改一次（第二次被回滚）。 */
+    if (!cancel && t && t.qname) {
+      var nameEl = t.qnameEl;
+      if (nameEl && !el.contains(nameEl)) {
+        nameEl = el.querySelector('[data-qname="' + t.qname + '"]') || null;
+      }
+      var nameValue = ((nameEl || el).textContent || '').trim();
+      if (nameValue) changedName = { quarter: t.qname, value: nameValue };
+    }
     /* 季度名改动 → 通知联动脚本同步全站所有同名位置 */
     if (changedName && changedName.value) {
       try {

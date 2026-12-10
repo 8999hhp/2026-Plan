@@ -15,6 +15,7 @@
   'use strict';
 
   var KEY = 'proj2026:qnames';
+  var HIST_KEY = 'proj2026:qnames-history';   // 每个季度出现过的所有名字，用于替换 title/description/alt
   var PREFIX = 'proj2026:text:';
   var EVENT = 'proj2026:namechange';
 
@@ -52,6 +53,25 @@
     return (typeof v === 'string' && v.trim()) ? v : DEFAULTS[q];
   }
 
+  /* 历史值：改过两次以上时，title/description/alt 里可能残留更早的名字。
+     只靠「默认值 + 当前值」不足以把它们全部替换掉，必须记住历史。 */
+  function readHistory(q) {
+    if (!storeOK) return [];
+    try {
+      var h = JSON.parse(localStorage.getItem(HIST_KEY) || '{}') || {};
+      return Object.prototype.toString.call(h[q]) === '[object Array]' ? h[q] : [];
+    } catch (e) { return []; }
+  }
+  function addHistory(q, value) {
+    if (!storeOK || typeof value !== 'string' || !value.trim()) return;
+    var v = value.trim();
+    var h = {};
+    try { h = JSON.parse(localStorage.getItem(HIST_KEY) || '{}') || {}; } catch (e) {}
+    if (Object.prototype.toString.call(h[q]) !== '[object Array]') h[q] = [];
+    if (h[q].indexOf(v) < 0) h[q].push(v);
+    try { localStorage.setItem(HIST_KEY, JSON.stringify(h)); } catch (e) {}
+  }
+
   /* 把 <title> / description / alt 中，某个季度「任何已知写法」替换为新值。
      已知写法 = 默认值 + 该季度历史所有值（避免改了两次后旧值残留）。 */
   function replaceInString(str, q, to) {
@@ -63,6 +83,7 @@
     add(DEFAULTS[q]);
     var all = readAll();
     Object.keys(all).forEach(function (k) { if (k === q) add(all[k]); });
+    readHistory(q).forEach(add);   // 历史名字：多次改名后仍能替换掉残留的旧值
     add(to);
     names.sort(function (a, b) { return b.length - a.length; }); // 长的先替换
     names.forEach(function (from) {
@@ -87,6 +108,7 @@
         add2(DEFAULTS[q]);
         var all2 = readAll();
         Object.keys(all2).forEach(function (k) { if (k === q) add2(all2[k]); });
+        readHistory(q).forEach(add2);
         add2(v);
         names.sort(function (a, b) { return b.length - a.length; });
         names.forEach(function (from) { if (from !== v) html = html.split(from).join(v); });
@@ -128,6 +150,8 @@
     if (!DEFAULTS[q] || typeof v !== 'string' || !v.trim()) return;
     v = v.trim();
     var all = readAll();
+    addHistory(q, all[q]);         // 记录被替换掉的旧值，供 title/description/alt 长文本清理
+    addHistory(q, v);
     all[q] = v;
     writeAll(all);
     apply(q, v);
@@ -150,7 +174,9 @@
     defaults: DEFAULTS,
     current: current,
     all: readAll,
+    history: readHistory,
     apply: apply,
-    storeKey: KEY
+    storeKey: KEY,
+    historyKey: HIST_KEY
   };
 })();
