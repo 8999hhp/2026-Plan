@@ -72,10 +72,8 @@
     try { localStorage.setItem(HIST_KEY, JSON.stringify(h)); } catch (e) {}
   }
 
-  /* 把 <title> / description / alt 中，某个季度「任何已知写法」替换为新值。
-     已知写法 = 默认值 + 该季度历史所有值（避免改了两次后旧值残留）。 */
-  function replaceInString(str, q, to) {
-    if (typeof str !== 'string' || !str) return str;
+  /* 收集某个季度「任何已知写法」：默认值 + 当前值 + 全部历史值 + 新值。 */
+  function knownNames(q, to) {
     var seen = {}, names = [];
     function add(v) {
       if (typeof v === 'string' && v && !seen[v]) { seen[v] = 1; names.push(v); }
@@ -83,13 +81,25 @@
     add(DEFAULTS[q]);
     var all = readAll();
     Object.keys(all).forEach(function (k) { if (k === q) add(all[k]); });
-    readHistory(q).forEach(add);   // 历史名字：多次改名后仍能替换掉残留的旧值
+    readHistory(q).forEach(add);
     add(to);
-    names.sort(function (a, b) { return b.length - a.length; }); // 长的先替换
-    names.forEach(function (from) {
-      if (from !== to) str = str.split(from).join(to);
-    });
-    return str;
+    names.sort(function (a, b) { return b.length - a.length; }); // 长的优先匹配
+    return names;
+  }
+
+  /* 把 <title> / description / alt 中的旧名字一次扫描替换为新值。
+     必须用单个正则一次性匹配：逐个 split/join 会产生级联，
+     例如新值 "BINGO B" 里的 "BINGO" 又会被旧规则替换一次，得到 "BINGO B B"。 */
+  function replaceInString(str, q, to) {
+    if (typeof str !== 'string' || !str) return str;
+    var names = knownNames(q, to);
+    if (!names.length) return str;
+    var pattern = names.map(function (n) {
+      return n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    }).join('|');
+    try {
+      return str.replace(new RegExp(pattern, 'g'), function () { return to; });
+    } catch (e) { return str; }
   }
 
   function apply(q, value) {
@@ -103,15 +113,14 @@
       if (part === '1') {
         /* 元素里混有编号/前后缀：只替换名字片段，外壳不动 */
         var html = el.innerHTML;
-        var seen = {}, names = [];
-        function add2(x) { if (typeof x === 'string' && x && !seen[x]) { seen[x] = 1; names.push(x); } }
-        add2(DEFAULTS[q]);
-        var all2 = readAll();
-        Object.keys(all2).forEach(function (k) { if (k === q) add2(all2[k]); });
-        readHistory(q).forEach(add2);
-        add2(v);
-        names.sort(function (a, b) { return b.length - a.length; });
-        names.forEach(function (from) { if (from !== v) html = html.split(from).join(v); });
+        var names = knownNames(q, v);
+        if (names.length) {
+          var pattern = names.map(function (n) {
+            return n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+          }).join('|');
+          try { html = html.replace(new RegExp(pattern, 'g'), function () { return v; }); }
+          catch (e) {}
+        }
         el.innerHTML = html;
       } else {
         /* 纯名字元素：整体替换 */
