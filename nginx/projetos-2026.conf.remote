@@ -1,0 +1,77 @@
+# ============================================================
+# PROJETOS 2026 — nginx server block
+#
+# Debian / Ubuntu : 复制到 /etc/nginx/sites-available/ 并软链到 sites-enabled/
+# CentOS / RHEL   : 复制到 /etc/nginx/conf.d/
+#
+# 上线前至少修改：server_name（改成你的域名；纯 IP 访问保留 _ 即可）
+# 如无 IPv6，可删除 listen [::]:80; 那一行
+# HTTPS 建议用 certbot --nginx 自动生成，不必手写 443 段
+# ============================================================
+
+server {
+    listen 80 default_server;
+    listen [::]:80 default_server;
+    server_name 2026plan.online www.2026plan.online;                      # ← 改成你的域名，例如 plan.example.com
+
+    root /var/www/projetos-2026;        # ← 服务器上 git clone 的目标目录
+    index index.html;
+    charset utf-8;
+    server_tokens off;
+
+    access_log /var/log/nginx/projetos-2026.access.log;
+    error_log  /var/log/nginx/projetos-2026.error.log warn;
+
+    # certbot HTTP-01 验证需要放行此目录，必须放在「隐藏文件」规则之前
+    location ^~ /.well-known/acme-challenge/ {
+        allow all;
+        try_files $uri =404;
+    }
+
+    # 关键安全项：root 指向 git 仓库，禁止外部读取 .git/ 等隐藏目录
+    location ~ /\. {
+        deny all;
+        access_log off;
+        log_not_found off;
+    }
+
+    location / {
+        try_files $uri $uri/ =404;
+    }
+
+    error_page 404 /404.html;
+    location = /404.html { internal; }
+
+    # html 不缓存：本地 push + 服务器 pull 后内容立即可见
+    location = /index.html {
+        add_header Cache-Control "no-cache, must-revalidate" always;
+    }
+    location ~ /index\.html$ {
+        add_header Cache-Control "no-cache, must-revalidate" always;
+    }
+
+    # 静态资源不长期缓存：发布后立即生效，未变化时用 ETag 返回 304
+    location ~* \.(?:css|js)$ {
+        add_header Cache-Control "no-cache, must-revalidate" always;
+        add_header X-Content-Type-Options "nosniff" always;
+        try_files $uri =404;
+    }
+    location ~* \.(?:jpg|jpeg|png|webp|svg|ico|woff2?)$ {
+        expires 30d;
+        add_header Cache-Control "public, max-age=2592000" always;
+        add_header X-Content-Type-Options "nosniff" always;
+        try_files $uri =404;
+    }
+
+    gzip on;
+    gzip_vary on;
+    gzip_min_length 1024;
+    gzip_types text/plain text/css text/xml application/javascript application/xml
+               application/json image/svg+xml;
+
+    # 注意：nginx 的 add_header 不会从 server 层继承到已有 add_header 的 location，
+    # 因此上面带缓存头的 location 里重复了 nosniff。
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header X-Frame-Options "SAMEORIGIN" always;
+    add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+}
