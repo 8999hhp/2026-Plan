@@ -68,9 +68,25 @@
     document.querySelectorAll('input[type="checkbox"][data-group][data-index]')
   );
 
+  /* 每次都从 DOM / 结构存储里取实时项数，编辑模式增删后会立刻反映到进度条 */
+  function boxesIn(group) {
+    return Array.prototype.slice.call(
+      document.querySelectorAll('input[type="checkbox"][data-group][data-index]')
+    ).filter(function (b) { return b.dataset.group === group; });
+  }
+  function storedTotal(group) {
+    try {
+      var raw = JSON.parse(localStorage.getItem(PREFIX + 'items:' + group) || '{}');
+      var st = raw[group];
+      if (st && Array.isArray(st.ids)) return st.ids.length;
+    } catch (e) {}
+    return null;
+  }
   function totalFor(group, el) {
+    var stored = storedTotal(group);
+    if (stored !== null) return stored;
     if (el.dataset.total) return parseInt(el.dataset.total, 10);
-    return boxes.filter(function (b) { return b.dataset.group === group; }).length;
+    return boxesIn(group).length;
   }
 
   function renderProgress() {
@@ -120,7 +136,7 @@
       var group = btn.dataset.resetGroup;
       if (!window.confirm('确定清空 ' + group.toUpperCase() + ' 的勾选进度吗？')) return;
       clearGroup(group);
-      boxes.forEach(function (cb) { if (cb.dataset.group === group) cb.checked = false; });
+      boxesIn(group).forEach(function (cb) { cb.checked = false; });
       renderProgress();
     });
   });

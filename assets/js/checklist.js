@@ -21,6 +21,10 @@
   var PREFIX = 'proj2026:items:';
   var page = (document.body.className.match(/\btheme-([\w-]+)/) || [])[1] || 'page';
   var KEY = PREFIX + page;
+  /* 与 inline-edit.js 使用同一套判定：非编辑模式连按钮都不生成 */
+  var isEdit = /[?&]edit=1\b/.test(location.search) ||
+    (function () { try { return sessionStorage.getItem('proj2026:editMode') === '1'; }
+                   catch (e) { return false; } })();
 
   var storeOK = true;
   try {
@@ -188,7 +192,8 @@
       decorateItem(list, node);
     });
   }
-  lists.forEach(addControls);
+  /* 非编辑模式：DOM 里根本不创建这些按钮，确保完全隐藏 */
+  if (isEdit) lists.forEach(addControls);
 
   function refreshProgress() {
     var p = progress();

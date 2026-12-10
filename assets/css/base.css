@@ -316,14 +316,19 @@ body.is-editing .checklist-controls {
 }
 .checklist-add:hover { background: #fff; border-style: solid; }
 .checklist-controls__hint { font-size: .72rem; color: var(--c-ink-soft); }
-body.is-editing [data-checklist] > [data-item-id] { position: relative; }
+body.is-editing [data-checklist] > [data-item-id] {
+  position: relative; padding-right: 28px;
+}
+body.is-editing [data-checklist-kind="bingo"] > [data-item-id] {
+  padding-right: 22px; padding-bottom: 20px;
+}
 body.is-editing .checklist-remove {
-  position: absolute; top: 6px; right: 6px; z-index: 2;
+  position: absolute; right: 6px; bottom: 6px; z-index: 2;
   display: grid; place-items: center;
-  width: 22px; height: 22px; padding: 0;
-  border: 1px solid rgba(163, 51, 51, .35); border-radius: 6px;
-  background: rgba(255,255,255,.9); color: #a33;
-  font-size: 15px; line-height: 1; cursor: pointer;
+  width: 18px; height: 18px; padding: 0;
+  border: 1px solid rgba(163, 51, 51, .35); border-radius: 4px;
+  background: rgba(255,255,255,.92); color: #a33;
+  font-size: 13px; line-height: 1; cursor: pointer;
 }
 body.is-editing .checklist-remove:hover { background: #a33; border-color: #a33; color: #fff; }
 
