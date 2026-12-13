@@ -58,6 +58,7 @@ CACHE_KEY = 'proj2026:state:v1'
 ALLOW_PREFIXES = (
     'proj2026:text:',
     'proj2026:items:',
+    'proj2026:sections:',
     'proj2026:q1:', 'proj2026:q2:', 'proj2026:q3:', 'proj2026:q4:',
 )
 ALLOW_EXACT = ('proj2026:qnames', 'proj2026:qnames-history')

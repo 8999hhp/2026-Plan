@@ -82,7 +82,10 @@
     return parts.join('>');
   }
 
-  function cssPath(el) {
+  /* sectionMode=false 是 v0.7.0~v0.8.0 的旧算法（不识别 data-section-id），
+     仅用于把历史签名一次性迁移到新算法。 */
+  function cssPath(el, sectionMode) {
+    if (sectionMode === undefined) sectionMode = true;
     var parts = [];
     while (el && el.nodeType === 1 && el !== document.body) {
       var seg = el.tagName.toLowerCase();
@@ -92,6 +95,14 @@
       if (iid) {
         parts.unshift(seg + '[data-item-id="' + iid.replace(/"/g, '') + '"]');
         break;
+      }
+      /* 模块带稳定 data-section-id：从这里截断，增删模块不会改变其余模块路径 */
+      if (sectionMode) {
+        var sid = el.getAttribute && el.getAttribute('data-section-id');
+        if (sid) {
+          parts.unshift(seg + '[data-section-id="' + sid.replace(/"/g, '') + '"]');
+          break;
+        }
       }
       if (typeof el.className === 'string' && el.className.trim()) {
         seg += '.' + el.className.trim().split(/\s+/).join('.');
@@ -129,7 +140,7 @@
   }
 
   /* ---------- 收集编辑单元（两种模式结果一致，便于导出定位） ---------- */
-  var targets = [], bySig = {};
+  var targets = [], bySig = {}, byOldSig = {};
   var SKIP_SEL = 'svg, button, [data-reset-group], .progress, script, style, [data-edit-ui]';
 
   function registerTarget(el) {
@@ -142,6 +153,11 @@
     var path = cssPath(el);
     var base = hash(path), sig = base, n = 2;
     while (bySig[sig]) { sig = base + '-' + n; n++; } // DOM 内同路径元素的稳定序号
+    /* 旧算法签名（不识别 data-section-id），用于一次性迁移历史改动 */
+    var oldPath = cssPath(el, false);
+    var ob = hash(oldPath), oldSig = ob, on = 2;
+    while (byOldSig[oldSig]) { oldSig = ob + '-' + on; on++; }
+    byOldSig[oldSig] = 1;
     var qn = el.getAttribute && el.getAttribute('data-qname');
     var qnEl = qn ? el : null;
     /* 编辑单元是外层容器、名字在内层 span 时（如 q2 的 h1「BINGO 2026」），
@@ -153,7 +169,7 @@
         if (qn) qnEl = qchild;
       }
     }
-    var t = { el: el, sig: sig, def: el.innerHTML, path: path,
+    var t = { el: el, sig: sig, oldSig: oldSig, def: el.innerHTML, path: path,
               qname: qn || null, qnameEl: qnEl || null };
     el.__txSig = sig;
     el.__txTarget = true;
@@ -200,7 +216,9 @@
       for (var j = 0; j < localStorage.length; j++) {
         var kk = localStorage.key(j);
         if (kk && (kk.indexOf(PREFIX) === 0 || kk.indexOf('proj2026:items:') === 0 ||
-                   kk.indexOf('proj2026:sig-migrated:') === 0)) doomed.push(kk);
+                   kk.indexOf('proj2026:sections:') === 0 ||
+                   kk.indexOf('proj2026:sig-migrated:') === 0 ||
+                   kk.indexOf('proj2026:sig-section-migrated:') === 0)) doomed.push(kk);
       }
       doomed.forEach(function (k) { localStorage.removeItem(k); });
       try {
@@ -218,7 +236,9 @@
       try {
         localStorage.removeItem(KEY);
         localStorage.removeItem('proj2026:items:' + page);
+        localStorage.removeItem('proj2026:sections:' + page);
         localStorage.removeItem('proj2026:sig-migrated:' + page);
+        localStorage.removeItem(SEC_MIG_FLAG);
       } catch (e) {}
     }
     delete memory[KEY];
@@ -255,6 +275,29 @@
     try {
       localStorage.setItem(KEY, JSON.stringify(next));
       localStorage.setItem(MIG_FLAG, '1');
+    } catch (e) {}
+  })();
+
+  /* ---------- 稳定模块签名迁移（v0.9.0 一次） ----------
+     v0.9.0 前签名不含 data-section-id，增删模块会让后续签名错位。
+     这里按当前 DOM 把历史改动搬到含模块 ID 的新签名下。 */
+  var SEC_MIG_FLAG = 'proj2026:sig-section-migrated:' + page;
+  (function migrateSectionKeys() {
+    if (!storeOK) return;
+    try { if (localStorage.getItem(SEC_MIG_FLAG) === '1') return; } catch (e) { return; }
+    var raw = {};
+    try { raw = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) {}
+    var next = {};
+    targets.forEach(function (t) {
+      if (Object.prototype.hasOwnProperty.call(raw, t.sig)) next[t.sig] = raw[t.sig];
+      else if (t.oldSig && t.oldSig !== t.sig &&
+               Object.prototype.hasOwnProperty.call(raw, t.oldSig)) next[t.sig] = raw[t.oldSig];
+    });
+    /* 已经“孤立”的历史键（对应模块/清单项已删）也保留，避免丢数据 */
+    Object.keys(raw).forEach(function (k) { if (!next[k]) next[k] = raw[k]; });
+    try {
+      localStorage.setItem(KEY, JSON.stringify(next));
+      localStorage.setItem(SEC_MIG_FLAG, '1');
     } catch (e) {}
   })();
 
@@ -299,6 +342,19 @@
           if (ik && ik.indexOf('proj2026:items:') === 0) {
             out.items[ik.slice('proj2026:items:'.length)] =
               JSON.parse(localStorage.getItem(ik) || '{}');
+          }
+        }
+      } catch (e) {}
+    }
+    /* 内容模块的增删：写回 HTML 时按 ids + added 重建 */
+    out.sections = {};
+    if (storeOK) {
+      try {
+        for (var s = 0; s < localStorage.length; s++) {
+          var sk = localStorage.key(s);
+          if (sk && sk.indexOf('proj2026:sections:') === 0) {
+            out.sections[sk.slice('proj2026:sections:'.length)] =
+              JSON.parse(localStorage.getItem(sk) || '{}');
           }
         }
       } catch (e) {}
@@ -498,7 +554,9 @@
         try {
           localStorage.removeItem(KEY);
           localStorage.removeItem('proj2026:items:' + page);
+          localStorage.removeItem('proj2026:sections:' + page);
           localStorage.removeItem(MIG_FLAG);
+          localStorage.removeItem(SEC_MIG_FLAG);
         } catch (e) {}
       }
       delete memory[KEY];
@@ -550,9 +608,21 @@
   /* 供 checklist.js 新增清单项后登记新的可编辑文字 */
   window.Proj2026InlineEdit = {
     refresh: function () {
-      if (!isEditing) return;
       var all = document.querySelectorAll('body *');
       for (var r = 0; r < all.length; r++) registerTarget(all[r]);
+    },
+    /* 删除模块/清单项时移除其编辑单元，避免残留签名占用 bySig 序号 */
+    unregister: function (root) {
+      if (!root) return;
+      var affected = targets.filter(function (t) { return root === t.el || root.contains(t.el); });
+      affected.forEach(function (t) {
+        delete bySig[t.sig];
+        if (t.el.__txTarget) t.el.__txTarget = false;
+      });
+      var keep = targets.filter(function (t) { return affected.indexOf(t) === -1; });
+      targets.length = 0;
+      Array.prototype.push.apply(targets, keep);
+      if (active && (root === active || root.contains(active))) active = null;
     },
     targets: targets
   };

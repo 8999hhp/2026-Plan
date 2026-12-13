@@ -306,7 +306,7 @@ journalctl -u projetos-2026 -n 50 --no-pager
 # 重启 / 停止
 sudo systemctl restart projetos-2026
 
-# 查看云端数据（应看到 5 类共享键）
+# 查看云端数据（应看到 6 类共享键：text / items / sections / 季度进度 / qnames / qnames-history）
 curl -s http://127.0.0.1/api/state | python3 -m json.tool | head -40
 
 # 清空全部共享数据（谨慎，所有人都会失去改动）

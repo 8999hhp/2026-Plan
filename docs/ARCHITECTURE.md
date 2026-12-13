@@ -78,6 +78,7 @@ projetos-2026/                      ← git 仓库根，也是 nginx 的 root
 │   ├── js/
 │   │   ├── cloud-store.js          ← 【最先加载】拉取云端快照→注入业务脚本；劫持 localStorage 白名单键异步上传；降级与迁移
 │   │   ├── app.js                  ← 标签高亮、待办勾选、进度条、localStorage 读写（暴露 bind/render/clearIndex）
+│   │   ├── sections.js             ← 编辑模式内容模块增删：稳定 data-section-id、结构 store、新增/删除 UI
 │   │   ├── checklist.js            ← 编辑模式清单增删：稳定 data-item-id、结构 store、新增/删除 UI
 │   │   ├── inline-edit.js          ← 编辑模式开关、单击文字编辑、保存/恢复、导出改动 JSON（提交时派发 namechange）
 │   │   └── quarter-names.js        ← 季度名全站联动：共享 store、同名位置同步、title/desc/alt 替换、跨页同步
@@ -181,7 +182,7 @@ localStorage  key = "proj2026:<group>:<index>"  value = "1"/"0"
   │      └─ nginx /api/ 反代 → Python：先查 Redis；未命中查 MySQL 并回填 Redis
   │      └─ 把快照写入 localStorage（云端为准；云端空则把本地历史迁移上云）
   │
-  └─ 快照就绪后才依次注入 app.js → checklist.js → inline-edit.js → quarter-names.js
+  └─ 快照就绪后才依次注入 app.js → sections.js → checklist.js → inline-edit.js → quarter-names.js
          （保证这些模块初始化时读到的已是云端数据，脚本顺序约束不变）
 
 用户改动（文字 / 季度名 / 清单 / 勾选）
@@ -231,6 +232,24 @@ sanitize(innerHTML) → 与默认值比对 → 写入 localStorage  proj2026:tex
   这些临时属性不写入 `localStorage`，也不进入导出 JSON。
 - 导出 JSON 里带 `selector` 与 `defaultHTML`，可据此把改动写回 HTML 并 `git push`，让云主机上的访客也看到。
 
+### 模块增删层（sections.js）
+
+```
+页面加载：cloud-store 注入 app.js（先绑定进度）→ sections.js
+     ↓
+sections.js 读取 proj2026:sections:<page> → 按 ids 重排 / 移除 / 补回 added 模块
+     ↓ 每个模块带稳定 data-section-id（原有 sN，新增 n...）
+inline-edit.js 收集编辑单元（路径在 data-section-id / data-item-id 处截断）
+     ↓ 编辑模式
+模块区末尾「＋ 新增模块」/ 模块右上「×」显示 → 点按写入结构 store
+     ↓ 非编辑模式：控件不生成，DOM 结构与没有该层时一致
+导出 JSON 的 sections 字段随 pages / items / qnames 一起写回 HTML 源文件
+```
+
+- 删除模块时调用 `Proj2026InlineEdit.unregister()` 清理该模块的编辑单元，避免残留签名占号。
+- v0.9.0 升级时旧签名（不含模块 ID）经 `proj2026:sig-section-migrated:<page>` 标记一次性迁移。
+- 白名单键 `proj2026:sections:*` 在 cloud-store.js 与 backend/server.py 同步加入。
+
 ### 清单增删层（checklist.js）
 
 ```
@@ -247,7 +266,7 @@ inline-edit.js 收集编辑单元（路径在 data-item-id 处截断）→ quart
 JSON 的 items 字段随 pages / qnames 一起写回 HTML 源文件
 ```
 
-- 脚本顺序固定：`app.js` → `checklist.js` → `inline-edit.js` → `quarter-names.js`。
+- 脚本顺序固定：`app.js` → `sections.js` → `checklist.js` → `inline-edit.js` → `quarter-names.js`。
 - 增删按钮带 `data-edit-ui`，编辑模式的点击守卫放行它们，其余链接 / 按钮仍全部停用。
 - 非编辑模式控件 `display:none`、不写 `data-tx`，外观与交互与没有该层时完全一致。
 
