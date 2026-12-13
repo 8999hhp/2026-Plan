@@ -76,6 +76,7 @@ projetos-2026/                      ← git 仓库根，也是 nginx 的 root
 │   │   ├── base.css                ← CSS 变量、重置、排版、组件、动效、文字编辑态样式
 │   │   └── pages.css               ← 首页与季度页的布局、响应式
 │   ├── js/
+│   │   ├── cloud-store.js          ← 【最先加载】拉取云端快照→注入业务脚本；劫持 localStorage 白名单键异步上传；降级与迁移
 │   │   ├── app.js                  ← 标签高亮、待办勾选、进度条、localStorage 读写（暴露 bind/render/clearIndex）
 │   │   ├── checklist.js            ← 编辑模式清单增删：稳定 data-item-id、结构 store、新增/删除 UI
 │   │   ├── inline-edit.js          ← 编辑模式开关、单击文字编辑、保存/恢复、导出改动 JSON（提交时派发 namechange）
@@ -87,6 +88,12 @@ projetos-2026/                      ← git 仓库根，也是 nginx 的 root
 │   │   ├── q3-scintilla.jpg        ← 原「…✨ (2).jpg」粉色 → Q3
 │   │   └── q4-capas-livros.jpg     ← 原「…✨ (3).jpg」紫色 → Q4
 │   └── favicon.svg                 ← 文件夹造型的站点图标
+│
+├── backend/                        ← 云端共享状态服务（v0.8.0 起）
+│   ├── server.py                   ← 标准库 HTTP API：GET/POST /api/state，Redis 缓存旁路 + MySQL 写穿
+│   ├── requirements.txt            ← pymysql、redis
+│   ├── projetos-2026.service       ← systemd 单元模板
+│   └── env.example                 ← 环境变量示例（真实密码放服务器 /etc，不入库）
 │
 ├── index.html                      ← 首页：2026 总览 + 四个季度入口卡片
 ├── q1/index.html                   ← Q1 CLUBE P.A.（1–3 月）
@@ -162,9 +169,36 @@ localStorage  key = "proj2026:<group>:<index>"  value = "1"/"0"
 更新页内进度条 [data-progress-for]  ──►  首页读取同一份数据，显示四季度完成度
 ```
 
-- 无后端、无账号、无数据库：进度只存在访问者自己的浏览器里（**本地个人计划**的用法）。
-- 若将来要「多人共享进度」，需要引入后端/云数据库，届时再评估，当前架构不需要。
-- 清空进度：浏览器控制台执行 `localStorage.clear()`，或站点页脚提供「重置本季度进度」按钮。
+- v0.8.0 起引入云端共享（见下节）；localStorage 仍是前端唯一的读写接口，业务脚本无需感知后端。
+- 清空进度：编辑模式下用「重置本季度进度」按钮（会同步删除云端对应键），或访问 `?reset=all`。
+
+### 云端共享层（cloud-store.js + backend/server.py）
+
+```
+页面加载
+  │
+  ├─ cloud-store.js 最先执行：GET /api/state
+  │      └─ nginx /api/ 反代 → Python：先查 Redis；未命中查 MySQL 并回填 Redis
+  │      └─ 把快照写入 localStorage（云端为准；云端空则把本地历史迁移上云）
+  │
+  └─ 快照就绪后才依次注入 app.js → checklist.js → inline-edit.js → quarter-names.js
+         （保证这些模块初始化时读到的已是云端数据，脚本顺序约束不变）
+
+用户改动（文字 / 季度名 / 清单 / 勾选）
+  │  各业务脚本照常写 localStorage
+  ▼
+cloud-store.js 劫持 Storage.prototype 的白名单键写入
+  │  防抖 350ms → POST /api/state { ops: { key: value|null } }
+  │  页面卸载用 sendBeacon 兜底（保证 reset 立即跳转时也能上传删除）
+  ▼
+Python：逐键合并 → 更新 MySQL（版本 +1）→ 刷新 Redis；返回成功
+```
+
+- **逐键合并**而非整包覆盖：两人同时改不同键互不覆盖；同一键后写覆盖前写。
+- **白名单**：只同步 `proj2026:text:` / `proj2026:items:` / `proj2026:q1:`~`q4:` / `proj2026:qnames` /
+  `proj2026:qnames-history`；会话标记 `editMode` 与技术迁移标记 `sig-migrated` 不上云。
+- **降级**：后端不可用时 `offline=true`，仍可本地编辑；恢复后刷新页面重新同步。
+- 部署细节、库表与运维命令见 `docs/DEPLOY.md` 第 10 节。
 
 ### 编辑模式与文字编辑层（inline-edit.js）
 

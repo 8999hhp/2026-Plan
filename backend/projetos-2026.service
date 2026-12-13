@@ -1,0 +1,21 @@
+[Unit]
+Description=PROJETOS 2026 shared state API
+After=network-online.target mysql.service redis-server.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=www-data
+Group=www-data
+WorkingDirectory=/opt/projetos-2026-api
+EnvironmentFile=/etc/projetos-2026-api.env
+ExecStart=/usr/bin/python3 /opt/projetos-2026-api/server.py
+Restart=always
+RestartSec=3
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target

@@ -223,3 +223,108 @@ sudo certbot renew --dry-run
 - `/.git/HEAD` → 403（隐藏目录已禁止）；不存在的路径 → 404 且渲染站点自带 404 页
 - 无头浏览器截图确认样式完整；`/?edit=1` 下编辑模式、35 个可编辑块、链接停用均生效
 - 尚未配置域名与 HTTPS（443 未放行）；需要时按第 6 节用 certbot 处理
+
+---
+
+## 10. 云端共享存储服务（v0.8.0 起，已上线）
+
+让不同浏览器 / 电脑看到同一份编辑内容。架构：**浏览器 → nginx `/api/` → Python 服务 → Redis / MySQL**。
+读取走缓存旁路（先 Redis，未命中查 MySQL 并回填），写入走写穿（更新 MySQL 后刷新 Redis）。
+前端由 `assets/js/cloud-store.js` 负责同步，四个业务脚本由它按序注入。
+
+### 10.1 服务器现状（本次已部署）
+
+| 项 | 值 |
+|---|---|
+| 后端代码 | `/opt/projetos-2026-api/server.py` |
+| systemd 服务 | `projetos-2026.service`（`enable --now`，开机自启） |
+| 环境变量 | `/etc/projetos-2026-api.env`（root:www-data，640，**含数据库密码，勿提交 git**） |
+| 监听 | `127.0.0.1:8765`（仅本地，不对公网暴露） |
+| MySQL | 库 `proj2026`，用户 `proj2026`@`127.0.0.1`，表 `proj2026_state`（单行 JSON 文档） |
+| Redis | `127.0.0.1:6379`，key `proj2026:state:v1`，TTL 300s |
+| nginx | `location ^~ /api/` 反代到 `127.0.0.1:8765` |
+
+验证：`curl -s http://127.0.0.1/api/health` 应返回
+`{"ok":true,...,"db":"mysql","redis":"connected",...}`。
+
+### 10.2 从零重建（换服务器时）
+
+```bash
+# 1) 建库建账号（用 Debian 维护账号免密登录；密码自行生成并保存）
+sudo mysql --defaults-file=/etc/mysql/debian.cnf <<SQL
+CREATE DATABASE IF NOT EXISTS proj2026 CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+CREATE USER IF NOT EXISTS 'proj2026'@'127.0.0.1' IDENTIFIED BY '<强密码>';
+GRANT SELECT, INSERT, UPDATE, DELETE, CREATE, INDEX ON proj2026.* TO 'proj2026'@'127.0.0.1';
+FLUSH PRIVILEGES;
+SQL
+
+# 2) 放置代码与依赖
+sudo install -d -o www-data -g www-data /opt/projetos-2026-api
+sudo cp server.py requirements.txt /opt/projetos-2026-api/
+sudo chown www-data:www-data /opt/projetos-2026-api/*
+python3 -m pip install -r /opt/projetos-2026-api/requirements.txt
+
+# 3) 环境变量（参考 backend/env.example）
+sudo install -d -m 750 -o root -g root /etc/projetos-2026-api
+sudo tee /etc/projetos-2026-api.env >/dev/null <<'EOF'
+PROJ2026_DB_HOST=127.0.0.1
+PROJ2026_DB_PORT=3306
+PROJ2026_DB_USER=proj2026
+PROJ2026_DB_PASSWORD=<强密码>
+PROJ2026_DB_NAME=proj2026
+PROJ2026_REDIS_HOST=127.0.0.1
+PROJ2026_REDIS_PORT=6379
+PROJ2026_REDIS_DB=0
+PROJ2026_CACHE_TTL=300
+PROJ2026_BIND=127.0.0.1
+PROJ2026_PORT=8765
+EOF
+sudo chmod 640 /etc/projetos-2026-api.env && sudo chown root:www-data /etc/projetos-2026-api.env
+
+# 4) systemd 服务
+sudo cp projetos-2026.service /etc/systemd/system/projetos-2026.service
+sudo systemctl daemon-reload && sudo systemctl enable --now projetos-2026
+systemctl is-active projetos-2026     # → active
+curl -s http://127.0.0.1:8765/api/health
+
+# 5) nginx 反代：nginx/projetos-2026.conf 已含 location ^~ /api/，加载后 reload
+sudo nginx -t && sudo systemctl reload nginx
+sleep 2 && curl -s http://127.0.0.1/api/health
+```
+
+> **注意**：线上配置必须保留 `listen 80 default_server;` 与
+> `server_name 2026plan.online www.2026plan.online;`。仓库模板为通用示例（用 `server_name _;`），
+> 直接覆盖会让本机/公网访问落到系统默认站点而全部 404。本次已把线上正确值写回仓库模板。
+
+### 10.3 日常运维
+
+```bash
+# 查看服务状态 / 日志
+systemctl status projetos-2026
+journalctl -u projetos-2026 -n 50 --no-pager
+
+# 重启 / 停止
+sudo systemctl restart projetos-2026
+
+# 查看云端数据（应看到 5 类共享键）
+curl -s http://127.0.0.1/api/state | python3 -m json.tool | head -40
+
+# 清空全部共享数据（谨慎，所有人都会失去改动）
+curl -s http://127.0.0.1/api/state > /tmp/p2026-state.json
+python3 - <<'PY'
+import json, urllib.request
+d = json.load(open('/tmp/p2026-state.json'))
+ops = {k: None for k in d.get('data', {})}
+req = urllib.request.Request('http://127.0.0.1/api/state',
+    data=json.dumps({'ops': ops}).encode(), headers={'Content-Type': 'application/json'})
+print(urllib.request.urlopen(req).read().decode())
+PY
+```
+
+### 10.4 安全与限制
+
+- 后端只监听 `127.0.0.1`，公网仅能通过 nginx `/api/` 访问；无用户认证，**任何访客都能改共享内容**（按需求为全局共享）
+- 请求体上限 2MB、单值上限 200KB、键白名单校验；数据库账号仅授予本库必要权限
+- 环境变量文件含密码，权限 640、属主 root:www-data，**不要提交到 git**
+- 并发：逐键合并，改不同键互不覆盖；同一个键以最后写入为准；已打开的页面需刷新才看到他人改动
+- 后端故障时前端自动降级为纯 `localStorage`，恢复联网后刷新页面即可继续同步
