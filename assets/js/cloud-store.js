@@ -23,11 +23,11 @@
   'use strict';
 
   var API = (window.PROJ2026_API_BASE || '/api/state');
-  var MODULES = ['app.js', 'sections.js', 'checklist.js', 'inline-edit.js', 'quarter-names.js'];
-  var VERSION = '0.9.0';
+  var MODULES = ['app.js', 'sections.js', 'checklist.js', 'inline-edit.js', 'quarter-names.js', 'minesweeper.js'];
+  var VERSION = '0.10.0';
 
   var ALLOW_PREFIX = [
-    'proj2026:text:', 'proj2026:items:', 'proj2026:sections:',
+    'proj2026:text:', 'proj2026:items:', 'proj2026:sections:', 'proj2026:ms:',
     'proj2026:q1:', 'proj2026:q2:', 'proj2026:q3:', 'proj2026:q4:'
   ];
   var ALLOW_EXACT = { 'proj2026:qnames': 1, 'proj2026:qnames-history': 1 };

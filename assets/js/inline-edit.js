@@ -141,7 +141,7 @@
 
   /* ---------- 收集编辑单元（两种模式结果一致，便于导出定位） ---------- */
   var targets = [], bySig = {}, byOldSig = {};
-  var SKIP_SEL = 'svg, button, [data-reset-group], .progress, script, style, [data-edit-ui]';
+  var SKIP_SEL = 'svg, button, [data-reset-group], .progress, script, style, [data-edit-ui], .ms';
 
   function registerTarget(el) {
     if (!el || el.nodeType !== 1 || el.__txTarget) return null;

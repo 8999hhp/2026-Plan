@@ -64,6 +64,33 @@
   var byId = {};
   initial.forEach(function (node) { byId[node.getAttribute('data-section-id')] = node; });
 
+  /* 内置模块（如扫雷）：老用户在功能上线前已存过 ids，当时没有这个模块。
+     这里把缺失的内置模块补进 ids 并插回原位，保证升级后能看到；
+     但如果用户主动删过它（记录在 removedBuiltins），就不再补回。 */
+  var BUILTIN = 'data-builtin-game';
+  function builtinId(node) {
+    return node && node.getAttribute ? node.getAttribute(BUILTIN) : null;
+  }
+  function ensureBuiltins(ids, st) {
+    var removed = (st && Array.isArray(st.removedBuiltins)) ? st.removedBuiltins : [];
+    initial.forEach(function (node) {
+      var bid = builtinId(node);
+      var sid = node.getAttribute('data-section-id');
+      if (!bid || !sid || removed.indexOf(bid) !== -1 || ids.indexOf(sid) !== -1) return;
+      /* 找到源 HTML 中紧随其后、且老用户已记录的模块，插到它前面；
+         找不到就放在末尾。这样游戏模块回到原来的位置。 */
+      var pos = initial.indexOf(node);
+      var anchor = null;
+      for (var j = pos + 1; j < initial.length; j++) {
+        var following = initial[j].getAttribute('data-section-id');
+        if (following && ids.indexOf(following) !== -1) { anchor = following; break; }
+      }
+      if (anchor) ids.splice(ids.indexOf(anchor), 0, sid);
+      else ids.push(sid);
+    });
+    return removed;
+  }
+
   function canonicalHTML(node) {
     var clone = node.cloneNode(true);
     Array.prototype.slice.call(clone.querySelectorAll('[data-section-remove]'))
@@ -102,11 +129,13 @@
     /* 首次运行：记录初始顺序，原模块 HTML 已在源文件里，不必存 added */
     saved[page] = {
       ids: initial.map(function (n) { return n.getAttribute('data-section-id'); }),
-      added: {}
+      added: {},
+      removedBuiltins: []
     };
   } else {
     var ids = st.ids.slice();
     var added = st.added || {};
+    var removedBuiltins = ensureBuiltins(ids, st);
     var live = Array.prototype.slice.call(container.querySelectorAll(':scope > .plan-section'));
     var liveIds = live.map(function (n) { return n.getAttribute('data-section-id'); });
 
@@ -138,6 +167,7 @@
 
     st.ids = ids;
     st.added = added;
+    st.removedBuiltins = removedBuiltins;
     saved[page] = st;
   }
   write(saved);
@@ -191,7 +221,8 @@
     var s = read();
     s[page] = {
       ids: currentIds(),
-      added: (s[page] && s[page].added) || {}
+      added: (s[page] && s[page].added) || {},
+      removedBuiltins: (s[page] && Array.isArray(s[page].removedBuiltins)) ? s[page].removedBuiltins : []
     };
     write(s);
     return s[page];
@@ -206,7 +237,7 @@
     if (isEdit) decorate(node);
 
     var s = read();
-    if (!s[page]) s[page] = { ids: [], added: {} };
+    if (!s[page]) s[page] = { ids: [], added: {}, removedBuiltins: [] };
     s[page].ids = currentIds();
     s[page].added = s[page].added || {};
     s[page].added[id] = canonicalHTML(node);
@@ -235,9 +266,12 @@
     if (ie && ie.unregister) ie.unregister(node);
     node.parentNode.removeChild(node);
 
-    s[page] = s[page] || { ids: [], added: {} };
+    s[page] = s[page] || { ids: [], added: {}, removedBuiltins: [] };
     s[page].ids = currentIds();
     s[page].added = s[page].added || {};
+    s[page].removedBuiltins = Array.isArray(s[page].removedBuiltins) ? s[page].removedBuiltins : [];
+    var bid = builtinId(node);
+    if (bid && s[page].removedBuiltins.indexOf(bid) === -1) s[page].removedBuiltins.push(bid);
     delete s[page].added[sid];
     write(s);
   }
