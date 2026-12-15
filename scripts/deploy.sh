@@ -23,6 +23,18 @@ find "$ROOT" -type f -exec chmod 644 {} \;
 # Git 2.35+ 的 "dubious ownership" 保护，登记为安全目录即可
 git config --global --add safe.directory "$ROOT" || true
 
+# 后端 API 运行在独立目录（systemd ExecStart 指向 /opt/projetos-2026-api/server.py），
+# 只更新仓库不会生效，必须同步这份副本并重启服务。
+API_DIR="${API_DIR:-/opt/projetos-2026-api}"
+if [ -d "$API_DIR" ] && [ -f "$ROOT/backend/server.py" ]; then
+  echo "→ 同步后端 API 并重启服务"
+  install -o "${WEB_USER}" -g "${WEB_USER}" -m 644 "$ROOT/backend/server.py" "$API_DIR/server.py"
+  if command -v systemctl >/dev/null 2>&1 && \
+     { systemctl is-active --quiet projetos-2026 || systemctl is-enabled --quiet projetos-2026; }; then
+    systemctl restart projetos-2026
+  fi
+fi
+
 echo "→ 检查 nginx 配置"
 nginx -t
 
