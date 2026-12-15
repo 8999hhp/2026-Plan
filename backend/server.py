@@ -59,6 +59,7 @@ ALLOW_PREFIXES = (
     'proj2026:text:',
     'proj2026:items:',
     'proj2026:sections:',
+    'proj2026:ms:',          # 扫雷棋盘与最佳成绩（v0.10.1 补齐，之前漏配导致成绩无法上云）
     'proj2026:q1:', 'proj2026:q2:', 'proj2026:q3:', 'proj2026:q4:',
 )
 ALLOW_EXACT = ('proj2026:qnames', 'proj2026:qnames-history')

@@ -175,6 +175,7 @@
     state.flags = state.mines.slice();
     var b = state.best[state.level];
     if (!b || state.elapsed < b) state.best[state.level] = state.elapsed;
+    save();   // 立即落盘，确保最佳成绩不会因为页面提前关闭而丢失
     setStatus('排雷成功！用时 ' + state.elapsed + ' 秒');
   }
 

@@ -88,9 +88,10 @@ bash scripts/serve.sh          # 启动 http://localhost:8000
 | C | 云主机 nginx 上线 | `git clone` + 加载 `nginx/projetos-2026.conf` | `docs/DEPLOY.md` |
 | D | 云端共享存储（Redis + MySQL + Python API） | `backend/` + systemd 服务 + nginx `/api/` 反代 | `docs/DEPLOY.md` 第 10 节 |
 
-**当前状态：阶段 A、B、C 均已完成 —— 网站已上线，所有人可通过
-<http://8.163.96.235/> 访问**（云主机 nginx，静态文件由 GitHub 仓库 clone 到 `/var/www/projetos-2026`）。
-`main` 分支与 `v0.1.0` ~ `v0.10.0` 标签已推送到 <https://github.com/8999hhp/2026-Plan.git>。
+**当前状态：阶段 A、B、C、D 均已完成 —— 网站已上线，所有人可通过
+<http://8.163.122.211/> 访问**（云主机 nginx，静态文件由 GitHub 仓库 clone 到 `/var/www/projetos-2026`；
+域名 `2026plan.online` 的 A 记录需指向该新 IP 才能访问）。
+`main` 分支与 `v0.1.0` ~ `v0.10.1` 标签已推送到 <https://github.com/8999hhp/2026-Plan.git>。
 后续更新：本地 `git push` 后，在服务器执行 `cd /var/www/projetos-2026 && sudo bash scripts/deploy.sh`，
 详见 `docs/DEPLOY.md`。**
 
